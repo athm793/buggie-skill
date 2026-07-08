@@ -1,236 +1,166 @@
 # Buggie — Claude Code Skill
 
-A Claude Code slash command that acts as a 30-year senior software engineer and product manager running a full QA engagement on your codebase. One command. Full scan, live UI testing, architecture review, performance analysis, accessibility audit, and a prioritized consultant debrief.
+A `/buggie` slash command for [Claude Code](https://claude.ai/code) that acts as a senior software engineer and product manager running a full review engagement on your codebase: bug hunting, architecture and security review, live UI/UX testing, performance, accessibility, and a prioritized consultant debrief.
+
+**Version 2.3.0.** Safe by default (it reports; it never edits unless you pass `--fix`), evidence-gated, and now with two built-in systems for the two hardest problems in AI-assisted building: **making an app not look "vibe-coded,"** and **catching the security holes AI ships by default.**
 
 ---
 
 ## What it is
 
-Buggie is a skill (`.md` slash command) for [Claude Code](https://claude.ai/code). When you run `/buggie`, Claude stops acting like a helpful assistant and starts acting like a hired consultant who's been given 2 hours with your codebase before a launch.
+Buggie is a skill (a `.md` slash command plus a small set of scanner scripts) for Claude Code. When you run `/buggie`, Claude stops acting like a helpful assistant and starts acting like a hired reviewer who has been given a few hours with your codebase before a launch. It finds real problems, proves them, ranks them by evidence and impact, and tells you what to do first.
 
 It does not just find bugs. It:
 
-- Maps risk across the entire codebase before reading a line of code
-- Tests every button, form, and route in the live running app
-- Flags architecture problems that aren't bugs today but will be next month
-- Runs mobile and accessibility audits
-- Evaluates the app from a product manager's perspective
-- Ends every run with a prioritized debrief that answers: *should I be worried, and what do I do first?*
+- Maps risk across the codebase, then reads the risky files first
+- Tests routes, buttons, and forms in the live running app (read-only by default; it asks before mutating anything)
+- Flags architecture and tech-debt that will cause bugs next month
+- Runs performance, mobile, and accessibility audits
+- Sweeps for **UI/UX inconsistencies, missing/broken animations, navigation defects, and "vibe-coded" AI-slop design tells**
+- Runs an **AI-generated-code security checklist** (the classes AI ships insecure by default)
+- Ends every run with a prioritized debrief: *should I be worried, and what do I do first?*
+
+---
+
+## What is new in v2
+
+The v1 skill was a thorough but risky monolith. v2 is a full rewrite that fixes the things a CTO would flag on sight:
+
+- **Safe by default.** No `--fix` means no edits, no commits, and no unrestorable changes to your app's state. Fixes are opt-in and run on a branch, one finding per commit.
+- **Environment guard.** Before clicking anything that mutates state, it confirms the target is a throwaway/dev environment. It will not silently fire real emails, charges, or deletes.
+- **Persistent, honest state.** Findings get stable IDs, an accepted/wontfix **baseline ledger** (so it stops re-reporting things you already decided), a cross-run diff, and **regression detection**.
+- **Calibrated severity and no fabricated numbers.** Effort and impact are labeled estimates; `unknown` is allowed instead of an invented figure.
+- **Anti-"vibe-coded" system.** A design-tell catalog and an AI-code security checklist, both backed by deterministic scanners you can gate CI on (see below).
+- **Deterministic scanners.** Dependency-free Node scripts that turn "don't make it look AI-made / don't ship it insecure" into a grep with an exit code.
+
+Full changelog is at the bottom of [`buggie.md`](buggie.md).
 
 ---
 
 ## How to install it
 
-1. Install [Claude Code](https://claude.ai/code) (desktop or CLI)
-2. Copy `buggie.md` to your Claude Code commands folder:
+Buggie is two things: the skill file, and the scanner scripts it calls.
 
-   **Mac/Linux:**
+1. Install [Claude Code](https://claude.ai/code) (desktop or CLI).
+2. Copy the skill into your commands folder:
+
+   **Mac/Linux**
    ```bash
    cp buggie.md ~/.claude/commands/buggie.md
    ```
-
-   **Windows:**
+   **Windows (PowerShell)**
    ```powershell
    Copy-Item buggie.md "$env:USERPROFILE\.claude\commands\buggie.md"
    ```
 
-3. Restart Claude Code or open a new session
-4. The `/buggie` command is now available in any project
+3. Copy the scanners to where the skill expects them (`~/.claude/buggie/scripts/`):
+
+   **Mac/Linux**
+   ```bash
+   mkdir -p ~/.claude/buggie/scripts && cp scripts/* ~/.claude/buggie/scripts/
+   ```
+   **Windows (PowerShell)**
+   ```powershell
+   New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\buggie\scripts" | Out-Null
+   Copy-Item scripts\* "$env:USERPROFILE\.claude\buggie\scripts\"
+   ```
+
+4. Open a new Claude Code session. `/buggie` is now available in any project.
+
+The scanners need Node 18+ (they use no npm packages). The skill still works without them; they just make the mechanical checks deterministic and CI-gateable.
 
 ---
 
 ## How to use it
 
-Open any project in Claude Code and run:
+```
+/buggie                     # Full review, report only (no edits)
+/buggie src/                # Limit the whole run to a path
+/buggie --fix               # Enable the fix workflow (branch + per-finding commits)
+/buggie --triage            # 5-minute pulse: top risks + health score
+/buggie --scan              # Static code analysis only
+/buggie --ui                # Live UI/UX + a11y + PM only
+/buggie --ux                # UI/UX quality sweep: consistency, motion, navigation, vibe-coded tells
+/buggie --arch              # Architecture & tech-debt only
+/buggie --perf              # Performance only
+/buggie --a11y              # Accessibility & mobile only
+/buggie --pm                # Product-manager UX review only
+/buggie --security          # Security focus: live probes + STRIDE-lite + the AI-code checklist
+/buggie --house-style       # Also apply the author's opinionated UI standards (as proposals)
+/buggie --ci                # Headless: no prompts, no fixes, writes a report + exit code
+/buggie --pr [N]            # Scope to a PR's changed files
+/buggie --staged            # Scope to staged files
+/buggie -b <branch>         # Scope to a branch's diff vs the default branch
+```
 
-```
-/buggie                        # Full run: all phases + consultant debrief
-/buggie src/                   # Scan a specific directory
-/buggie lib/auth.ts            # Scan a specific file
-/buggie --triage               # 5-min fast assessment — top 3 risks + health score only
-/buggie --scan-only            # Code scan only, no live UI testing
-/buggie --ui-only              # Live UI test only, no code scan
-/buggie --arch                 # Architecture and technical debt review only
-/buggie --perf                 # Performance analysis only
-/buggie --a11y                 # Accessibility and mobile audit only
-/buggie --pm                   # PM-level UX flow review only
-/buggie --security             # Security-focused scan with threat modeling
-/buggie --no-fix               # Find and report, do not attempt fixes
-/buggie --dry-run              # Preview proposed fixes without editing files
-/buggie --approve              # Confirm each fix before it's applied
-/buggie --pr                   # Scan only files changed in the current PR
-/buggie --staged               # Scan only staged files
-/buggie -b feature-xyz         # Scan files changed in branch vs main
-```
+Safety modifiers (only apply with `--fix`): `--dry-run`, `--approve`, `--fix-wide`, `--yes-unsafe-env`.
 
 ---
 
-## What it actually does
+## The anti-"vibe-coded" system
 
-Buggie runs in six sequential phases. Each phase builds on the previous one.
+Telling a model "don't make it look AI-generated" does not work. It is not an actionable signal. Buggie converts each tell into a **mechanical detection** and a **concrete, brand-anchored cure**.
 
-### Phase 0 — App launch
+### Appendix A — AI-slop design tells
 
-Detects and boots your app (`npm run dev`, `make run`, Django, Cargo, etc.), takes a screenshot, and reads the initial console log. If the app crashes on boot, that's flagged immediately as a critical finding before anything else runs.
+A ranked catalog (AI-purple gradients, permanent dark theme, gradient hero text, neon glow, emoji-as-icons, untouched shadcn/Inter defaults, the centered-hero + three-card skeleton, colored left rails, all-caps eyebrows, filler blocks, placeholder content, generic copy). Each row has a literal grep/computed-style detection and a fix that points at *your project's brand*, not another default.
 
-### Phase 1 — Code scan
+The root-cause step comes first: does the project even have a **brand anchor** (one non-violet brand color, a deliberate type/radius/shadow/theme)? If not, that is the top finding, because every downstream tell flows from its absence.
 
-Maps the codebase by risk level before reading any full files:
+### Appendix B — AI-generated-code security checklist
 
-- **Critical:** auth, payments, session management, SQL/query construction, file I/O, crypto
-- **High:** API route handlers, RLS/permission logic, state mutation
-- **Medium:** data transformation, pagination, hooks with side effects
-- **Low:** pure UI components, utilities
+The vulnerability classes AI ships insecure by default, treated as **vulnerable until proven guarded**: exposed/misconfigured database (RLS off), secrets in the client bundle or repo, unauthenticated API/mutation routes, client-side-only auth, IDOR, injection/SSRF, insecure uploads, missing rate limits, weak headers/cookies, over-permissive CORS, XSS, and the AI-specific one others miss — **hallucinated/typosquat dependencies**. The three that actually breach vibe-coded apps (open database, leaked key, open endpoint) are checked first.
 
-Reads files in risk order and applies a full checklist covering security (injection, broken auth, data exposure, CORS), correctness (race conditions, stale closures, null checks), error handling (swallowed errors, unhandled rejections), and UI-level code issues (dead buttons, missing handlers, loading states with no `finally` block).
+### Deterministic scanners (CI-gating)
 
-Every finding is classified as **CONFIRMED** (>= 75% confidence), **PROBABLE** (40–74%), or **UNVERIFIED** (< 40%). Nothing is suppressed. Doubt is stated inline, not used as a reason to hide a finding.
+The mechanical half of both appendices runs the same way every time:
 
-Every finding includes: severity, category, owner (frontend/backend/database/devops/product), effort estimate, and business impact in plain English.
-
-### Phase 1.5 — Architecture review
-
-Looks for structural problems that aren't bugs today:
-
-- God files (> 500 lines doing multiple things)
-- God components (> 10 props, missing composition)
-- Duplicated fetch/transform logic that should be abstracted
-- Dead code with zero imports
-- Missing production-readiness pieces: error tracking, structured logging, health check endpoints, rate limiting, DB connection pooling, `.env.example`
-- Dependency vulnerabilities (`npm audit`, `pip-audit`, `cargo audit`)
-- Hardcoded secrets and `.env` files committed to git history
-
-### Phase 2 — Live UI testing
-
-Navigates every route in the running app. For each route:
-
-1. Screenshots and reads the DOM snapshot
-2. Clicks every button — logs console errors and network failures
-3. Fills and submits every form — three passes: happy path, empty required fields, invalid data
-4. Tests auth-gated routes directly (can you access protected pages without logging in?)
-5. Tests empty states, long inputs, back navigation, and rapid double-clicks
-
-No element is skipped. 20 buttons on a page means 20 rows in the interaction log.
-
-### Phase 2.5 — Performance analysis
-
-- Detects N+1 queries (fetches inside `.map()` or loops)
-- Flags `useEffect` with no dependency array, expensive unmemorized computations, large unvirtualized lists
-- Measures real load times and JS bundle size in the live app
-- Flags: DOM load > 3s (HIGH), full load > 5s (CRITICAL), JS > 500KB (HIGH), JS > 1MB (CRITICAL)
-
-### Phase 2.6 — Mobile and accessibility audit
-
-- Resizes to 375×812 (iPhone) and 768×1024 (iPad) and screenshots both
-- Detects touch targets under 44×44px (WCAG minimum)
-- Audits keyboard tab order across all routes
-- Checks for icon-only buttons without `aria-label`, inputs without labels, modals without ARIA roles, and divs used as buttons
-
-### Phase 3 — PM-level UX review
-
-Walks the app's core user journeys as a first-time user. Flags:
-
-- Vague CTAs ("Submit" instead of "Save changes")
-- Error messages with no recovery path
-- Empty states with no guidance
-- Missing features that will generate support tickets: password reset, email confirmation, progress indicators on slow actions, confirmation before destructive actions, 404 page with navigation
-
-### Phase 4 — Fix
-
-For every CONFIRMED bug, proposes the minimal targeted fix: resolves the root cause, matches existing code style, includes blast-radius check (what else imports this?). In `--dry-run` mode, shows the diff but doesn't apply it. In `--approve` mode, asks for confirmation before each change.
-
-Verifies every fix in the live app immediately after applying it.
-
-### Phase 6 — Consultant debrief
-
-The most important output. Runs at the end of every run, even if no bugs were found. Includes:
-
+```bash
+node ~/.claude/buggie/scripts/slop-scan.mjs   . [--json]   # design tells    → exit 1 on HIGH tells
+node ~/.claude/buggie/scripts/sec-scan.mjs    . [--json]   # security        → exit 1 on CRITICAL
+node ~/.claude/buggie/scripts/buggie-scan.mjs . [--json]   # both, combined exit code
 ```
-EXECUTIVE SUMMARY
-  3 sentences: what the app does, the single most critical finding, overall health
 
-OVERALL HEALTH SCORE
-  Security, Correctness, User experience, Performance, Maintainability
-  Each rated A–F with a one-line reason
+Drop `buggie-scan.mjs` into a CI step to block vibe-coded or insecure code from merging. A project-root `.buggierc.json` `{ "allow": ["dark-theme","purple"] }` suppresses tells your project owns by decision — a genuinely purple brand is not a finding.
 
-TOP 3 RISKS RIGHT NOW
-  Ranked by business impact, with trigger conditions
-
-PRIORITIZED ACTION PLAN
-  Quick wins (< 30 min)
-  Sprint items (1 hr – 3 days)
-  Strategic (1+ week)
-
-WHAT I'D DO FIRST TOMORROW MORNING
-  One specific action, one sentence, with reasoning
-
-PRODUCT ROADMAP INPUTS
-  Non-bug findings that belong on the product backlog
-
-WHAT I DIDN'T TEST
-  Mandatory. Always lists coverage gaps honestly.
-```
+> Honesty: the scanners are static heuristics. A green run means "no static hits," not "verified clean." The live buggie phases (measured styles, real auth/IDOR probes) are the other half.
 
 ---
 
-## Finding format
+## What it does, phase by phase
 
-Every finding across all phases uses the same structure:
-
-```
-[TYPE]-N   (BUG | UI-BUG | SMELL | ARCH-GAP | MOBILE-BUG | A11Y | PERF | PM-GAP)
-Severity:         CRITICAL | HIGH | MEDIUM | LOW
-Classification:   CONFIRMED | PROBABLE | UNVERIFIED
-Category:         security | logic | error-handling | ui | performance | arch-smell | ux-gap
-Owner:            frontend | backend | database | devops | product
-Effort:           < 30 min | 1–4 hours | 1–3 days | 1+ week
-Business impact:  one sentence — what does this cost a real user or the business?
-File/Route:       path or /route
-Lines:            if code-level
-Claim:            one sentence — what is wrong
-Evidence:         code snippet or screenshot reference
-Trigger:          the condition that causes this to fire / who hits this
-```
-
-Effort and business impact are mandatory on every finding. Those two fields are what separate a senior consultant's output from a linter's.
+- **Phase 0 — Setup & guards.** Detect and boot the app, guard against mutating a non-throwaway environment, provision an authenticated session if the app is gated, set up a fix branch if `--fix`.
+- **Phase 1 — Code scan.** Risk-map, then hunt: security, correctness, error handling, data integrity, silent caps, concurrency. Runs the AI-code security checklist (Appendix B / `sec-scan`).
+- **Phase 1.5 — Architecture & tech debt.** Structure smells, production-readiness gaps, migration reversibility, dependency and secret posture (with baseline-suppressed audit noise).
+- **Phase 2 — Live UI testing.** Route discovery, safe interaction exercise, three-pass form testing, above-cap/volume testing (with an honest UNVERIFIED when it cannot seed the data).
+- **Phase 2.5 — Performance.** N+1s, render hot paths, and live metrics measured against a **production** build (dev-server sizes are never flagged as critical).
+- **Phase 2.6 — Mobile & accessibility.** Touch targets, keyboard order, ARIA, plus contrast, reduced-motion, 200% zoom, and a dark-mode pass.
+- **Phase 2.7 — UI/UX quality.** The vibe-coded tell sweep (Appendix A / `slop-scan`), visual/component consistency measured against the app's own baseline, motion/animation (missing, broken, reduced-motion), navigation integrity, and implementation defects.
+- **Phase 2.8 — Security probes.** STRIDE-lite trust-boundary model plus live client-validation bypass, IDOR, headers, cookies, and CSRF checks.
+- **Phase 3 — PM UX review.** Core-journey walks, copy clarity, expected-but-missing features.
+- **Phase 4–5 — Fix & validate (opt-in).** Reproduce, minimal fix, blast radius, a regression test per fix, one commit per finding, then a single consolidated re-verification.
+- **Phase 6 — Consultant debrief.** Always runs. Executive summary, rubric-based health grades (with an "insufficient data" grade where it could not test), top-3 risks, a prioritized action plan, and a run-specific "what I did not test."
 
 ---
 
-## Hard rules built into the skill
+## Safety model
 
-1. Never skip an interaction — every button gets clicked, every form gets filled
-2. Never suppress a finding — UNVERIFIED with a stated reason, not removed
-3. Never fix what can't be reproduced — document reproduction steps first
-4. Check blast radius before every fix — list what else imports the changed code
-5. Effort and business impact on every finding — not optional
-6. The debrief always runs — even if zero bugs were found
-7. "What I didn't test" is mandatory — honest about coverage gaps
-8. A clean report is a good result — zero bugs means the run was successful, not that it was skipped
-
----
-
-## Triage mode
-
-When you need a fast pulse check rather than a full run:
-
-```
-/buggie --triage
-```
-
-Reads only `package.json`, the main entry file, and the auth handler. Runs `npm audit`. Boots the app and takes one screenshot. Outputs the consultant debrief only, with health scores marked as approximate. Takes about 5 minutes. Not a substitute for a full run.
+- **Report-only by default.** Fixes require `--fix`, run on a branch, commit one finding at a time, and require confirmation for anything touching auth, payments, security, or destructive paths.
+- **No mutation without consent.** Live testing confirms the environment is safe before it clicks anything that changes state.
+- **The project's standards win.** UI rules come from your project's declared standards and existing components. Buggie's own taste is opt-in (`--house-style`) and proposal-only. It never rewrites intentional design, and never edits your `CLAUDE.md` on its own.
 
 ---
 
 ## Requirements
 
-- [Claude Code](https://claude.ai/code) (desktop app or CLI)
-- A Claude Code subscription (Max plan recommended for full-run depth)
-- The `preview_*` MCP tools (Claude Preview) must be available for live UI testing phases — these come pre-connected in Claude Code desktop
+- [Claude Code](https://claude.ai/code) (desktop or CLI)
+- The `preview_*` (Claude Preview) tools for the live phases — pre-connected in the desktop app
+- Node 18+ for the optional scanners
 
 ---
 
-## About
+## Credits
 
-Built as a personal Claude Code skill for deep QA and architecture review across multiple projects. The goal was to replace the shallow "looks good" pass with something that actually catches the bugs that ship to production and the structural issues that compound over time.
+The anti-vibe-coded catalogs synthesize public work (credited in-file in `buggie.md`): the design-tell ranking from `vibecoded-design-tells`, the brand-anchor/`DESIGN.md` approach from `awesome-design-md` and `awesome-ai-tools-for-ui`; and the security classes from `vibe-security`, `vibe-check`, and `vibe-coding-checklist`. Buggie maps them onto its own phases, severity model, evidence-gating, and the "owned choice vs unowned default" guardrail.
 
-The skill file (`buggie.md`) is the complete system prompt that Claude Code runs when `/buggie` is invoked. No external dependencies, no API calls, no configuration files needed beyond placing the `.md` file in your commands folder.
+The skill file (`buggie.md`) is the complete system prompt Claude Code runs when `/buggie` is invoked. No API calls, no config required beyond placing the files.
