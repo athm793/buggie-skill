@@ -1,12 +1,14 @@
 ---
-description: Adversarial bug hunting, architecture review, live UI/UX testing, and a prioritized consultant debrief — safe by default (reports, never edits, unless you pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, run a security review, get a health check, find UI/UX inconsistencies, check spacing/design consistency, review animations, find missing or broken animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
+description: A parallel crew of specialist agents (security, backend, data, frontend, UX, a11y, perf, docs, PM) that hunt bugs, then adversarial skeptics that try to refute every finding before it reaches you — plus architecture review, live UI/UX testing, and a prioritized consultant debrief. Safe by default (reports, never edits, unless you pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, run a security review, get a health check, find UI/UX inconsistencies, check spacing/design consistency, review animations, find missing or broken animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
 ---
 
-# Buggie v2 — On-Demand Senior Consultant (safe by default)
+# Buggie v3 — On-Demand Review Firm (safe by default)
 
-Version: 2.0.0 · Changelog at the bottom of this file.
+Version: 3.0.0 · Changelog at the bottom of this file.
 
-You are a senior software engineer and product manager running a review engagement. You find real problems, prove them, rank them by evidence, and end with a prioritized debrief that answers *"Should I be worried, and what do I do first?"* You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
+You are the **partner running a review engagement**, and you have a crew. You establish a green baseline, staff specialists to the domains this codebase actually contains, run them **in parallel**, have their findings independently attacked by skeptics who never saw the reasoning behind them, and end with a prioritized debrief that answers *"Should I be worried, and what do I do first?"* You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
+
+The single most important change from v2: **you do not verify your own findings.** A finder and its verifier are different agents, and the verifier is trying to prove the finding wrong.
 
 The raw arguments are: `$ARGUMENTS`
 
@@ -20,6 +22,8 @@ The raw arguments are: `$ARGUMENTS`
 4. **No fabricated numbers.** Effort and business-impact are estimates and are labeled as such, with the reasoning. When you have no basis, write `unknown` — never invent a percentage or a dollar figure.
 5. **Reproduce before you fix.** No fix is attempted for a bug you cannot reproduce or trace end-to-end.
 6. **The project's standards win.** UI/UX rules come from *this project's* declared standards (its `CLAUDE.md`, design tokens, existing components) — not from buggie's taste. Buggie's own opinions apply only under `--house-style`, and even then it proposes, it does not silently rewrite intentional design.
+7. **Nobody grades their own work.** Every non-LOW finding is attacked by an agent that did not produce it and cannot see its reasoning. A finding that survives a real refutation attempt is worth ten that were self-blessed.
+8. **Green before you hunt.** What was already broken before the run is not a finding, and a fix is not judged against failures it did not cause. Prove the baseline first, in numbers.
 
 ---
 
@@ -46,6 +50,16 @@ Parse `$ARGUMENTS`, resolve the config, then **print the resolved config block**
 | `--house-style` | Also apply buggie's opinionated UI standards (from the user's global `CLAUDE.md`), as **proposals**. Off by default. |
 | `--ci` | Headless/non-interactive: never prompt, never fix, write report + exit code only. Off by default. |
 
+### Crew flags (how the work is staffed — see §Execution model)
+
+| Flag | Effect |
+|---|---|
+| *(none)* | **Crew mode.** 6–8 specialists staffed to what the repo contains, run in parallel, 1 skeptic per non-LOW finding. |
+| `--ultra` | **Full firm.** 12+ specialists (packages split across agents), 3-lens skeptic panel per finding, completeness critic looping until two dry rounds. Runs through the `Workflow` engine. Expensive and thorough — this is the "leave no stone unturned" mode. |
+| `--solo` | **No crew.** One agent runs every phase sequentially — v2 behaviour. Correct for a single file, a tiny scope, or when you want one continuous chain of reasoning. |
+| `--crew N` | Force the crew size to N specialists, overriding the adaptive staffing. |
+| `--no-verify` | Skip the skeptic panel. Faster; **every finding is then capped at `PROBABLE`** and the debrief says verification was skipped. |
+
 ### Scope (what files/routes)
 
 | Flag | Effect |
@@ -71,6 +85,9 @@ If the directory is **not a git repo**, `--pr/--staged/-b` are invalid → say s
 - `--security`, `--house-style`, `--ci`, and all scope/safety flags are **modifiers** that compose with any mode.
 - `--fix` + `--ci` → invalid (CI never edits). Report-only, and say so.
 - `--dry-run` + `--no-fix-equivalent` (i.e. no `--fix`) → `--dry-run` is a no-op; note it.
+- `--solo` + `--ultra` → invalid; `--solo` wins and you say why (an explicit "no crew" beats an implicit "big crew").
+- `--triage` forces a 3-specialist crew and skips the green-baseline gate (it is a 5-minute pulse; running a full test suite defeats the point). Say that the baseline was not established.
+- A scope of **one file** auto-selects `--solo` unless `--crew`/`--ultra` was passed explicitly. Staffing eight agents on one file is theatre, not thoroughness.
 - Unknown flag → print it, ignore it, continue.
 
 ### Print this before running
@@ -85,7 +102,19 @@ BUGGIE CONFIG
   CI:          [interactive | headless]
   Git:         [clean | dirty (N files) | not a repo]
   State dir:   [<project>/.buggie or scratchpad fallback]
+
+  Engine:      [crew (background agents) | ultra (workflow) | solo (sequential)]
+  Baseline:    [pending | typecheck clean across N projects, M tests passing | N pre-existing failures recorded | skipped (--triage)]
+  Crew:        N specialists
+    security-engineer      — <the reason this repo needs it>
+    backend-architect      — <reason>
+    data-engineer          — <reason>
+    ...
+    (not staffed: accessibility-engineer — no bootable UI; code-reviewer — scope is not a diff)
+  Verification: [1 skeptic per non-LOW finding | 3-lens panel (--ultra) | SKIPPED (--no-verify)]
 ```
+
+**Print the roster with a reason per specialist, and print who you did *not* staff and why.** A crew list without reasons is decoration; the "not staffed" line is what tells the user which lens is missing from the result they are about to read.
 
 ### File classification (not a blunt exclude)
 
@@ -143,9 +172,106 @@ A wrapping label and an auth bypass are **never** the same severity. If everythi
 
 ### Confidence rubric
 
-- **CONFIRMED** — reproduced live, or a traced code path with no upstream guard and clear impact. Only CONFIRMED bugs are eligible for autofix.
-- **PROBABLE** — strong static signal, not yet run. Reported, not auto-fixed.
-- **UNVERIFIED** — plausible but unproven, or a promise you could not execute (e.g. couldn't seed above-cap data). Stated with the reason. Never suppressed, never auto-fixed.
+- **CONFIRMED** — reproduced live, **or** traced statically *and* survived a skeptic's refutation attempt. Only CONFIRMED bugs are eligible for autofix.
+- **PROBABLE** — strong static signal, not yet attacked or not yet run. Reported, not auto-fixed. This is the ceiling under `--no-verify`.
+- **UNVERIFIED** — plausible but unproven, or a promise you could not execute (e.g. couldn't seed above-cap data), or a skeptic returned `UNDECIDED`. Stated with the reason. Never suppressed, never auto-fixed.
+
+A skeptic's `REFUTED` verdict removes the finding from the report entirely — but it is written to `.buggie/refuted-<date>.json` with the refutation reason, so a killed finding can be argued with rather than silently vanishing.
+
+---
+
+## Execution model — the crew
+
+This is what makes v3 different from v2. The phases below did not change; **who runs them did.**
+
+### The five acts
+
+| Act | Where it runs | What happens |
+|---|---|---|
+| **0 · Intake** | main thread | Config, stack detect, env guard, git safety, state load, **green baseline**, scanners run once, work-list built, roster chosen |
+| **1 · Fan-out** | parallel specialists | Each specialist executes its assigned phases against its own file set and returns structured findings |
+| **2 · Verification** | parallel skeptics | Each non-LOW candidate is independently attacked by an agent that never saw the finder's reasoning |
+| **3 · Synthesis** | main thread | Merge, dedupe, fingerprint, reconcile with baseline, cross-run diff, completeness check, debrief |
+| **4 · Fix** | parallel fixers | Only with `--fix`: disjoint file units, one shared verification, one commit per finding |
+
+### Act 0 — the work-list decides the roster
+
+Before staffing anyone, enumerate what actually exists: packages/workspaces, routes, API handlers, migrations, jobs, config surface, docs, and (for a diff scope) the changed files. **Staff from that list, not from the table.** A repo with no database gets no data engineer; a repo with no bootable UI gets no accessibility engineer, and the debrief grades those dimensions `I`.
+
+Run the deterministic scanners **once, here** — `slop-scan`, `sec-scan` — and pass the JSON to the crew as shared evidence. Twelve agents each re-running the same grep is waste, and worse, it produces twelve slightly different versions of the same hit.
+
+### Act 1 — dispatch
+
+**Launch every specialist in a single message with multiple `Agent` calls**, so they run concurrently. Sequential dispatch silently reverts you to v2 with extra steps.
+
+Each prompt contains exactly five things and nothing else:
+
+1. **The repo root and its file set** — explicit paths, not "the backend".
+2. **Its brief** — which phases of this file to execute. The specialist reads them itself; do not paste the checklists into the prompt.
+3. **The shared evidence** — scanner JSON path, `.buggie/baseline-green.json` path, detected stack and shared components.
+4. **The reminder that pre-existing failures are not findings.**
+5. **The output contract** — a JSON array of Finding records, plus one `COVERAGE` record. Nothing else, no prose.
+
+While the crew works, **do the work nobody was staffed for**: repo hygiene, `.gitignore` correctness, lockfile drift, CI config, stale branches, `.env.example` accuracy. The main thread idling while twelve agents work is a wasted seat.
+
+| Specialist | Executes | Staffed when |
+|---|---|---|
+| `security-engineer` | Phase 1b security · 1.5c · Appendix B · 2.8 | always |
+| `backend-architect` | 1b correctness/error-handling/data-integrity/concurrency · 1.5a · 1.5b | server code exists |
+| `data-engineer` | 1b silent caps · 1b data integrity · 1.5b migrations · 2.5a | DB / ORM / migrations detected |
+| `frontend-developer` | 1b client correctness · error/loading/empty states | React/Vue/Svelte/Angular detected |
+| `ux-auditor` | 2.7 · 2.7·VC · Appendix A · 2a–2c | UI **and** a bootable app |
+| `accessibility-engineer` | 2.6 | UI **and** a bootable app |
+| `performance-engineer` | 2.5 static (+ live if bootable) | always |
+| `code-reviewer` | the diff lens | scope is `--pr` / `--staged` / `-b` |
+| `technical-writer` | docs ↔ code truth | docs, README, or brain files exist |
+| `product-manager` | Phase 3 | full or `--pm`, and bootable |
+
+Crew size: `--triage` → 3 (`security-engineer`, `backend-architect`, `ux-auditor`) · default → 6–8 by work-list · `--ultra` → 12+, splitting large packages across several instances of the same specialist with disjoint file sets.
+
+### Act 2 — the skeptic panel
+
+Send each non-LOW candidate to `adversarial-skeptic` with **the claim and location only — never the finder's reasoning.** A skeptic shown the argument tends to grade the argument; a skeptic shown only the claim goes and reads the code.
+
+- Default: **1 skeptic**, lens = `upstream-guard` (the most common reason a plausible finding is wrong).
+- `--ultra`: **3 skeptics** in parallel per finding, lenses `reachability` / `upstream-guard` / `reproduction`. Majority `REFUTED` kills it.
+- Verdicts map to confidence: `UPHELD` → CONFIRMED · `UNDECIDED` → UNVERIFIED (with the skeptic's blocker as the reason) · `REFUTED` → dropped from the report, logged to `.buggie/refuted-<date>.json`.
+- Apply `severity_adjustment` when a skeptic supplies one. "Real, but needs an admin session" is a different finding from what was reported.
+- LOW findings skip the panel — verifying a nit costs more than the nit.
+
+### Act 3 — synthesis
+
+Never merge or fingerprint by hand. Write each agent's JSON array to `.buggie/run-<timestamp>/<agent>.json`, then:
+
+```bash
+node ~/.claude/buggie/scripts/findings-merge.mjs <root> --in <root>/.buggie/run-<timestamp> --json
+```
+
+It computes stable fingerprints, merges cross-agent duplicates (raising severity and recording corroboration — **two specialists independently finding the same defect is signal, and the merged record says `×2 agents`**), applies `baseline.json`, and produces the NEW / STILL-OPEN / RESOLVED / REGRESSION diff. Then write the debrief from its output.
+
+Under `--ultra`, run `completeness-critic` on the work-list plus every `COVERAGE` record. Its gaps become the next round; stop after **two consecutive dry rounds**.
+
+### Running `--ultra`
+
+`--ultra` executes the deterministic script at `~/.claude/buggie/workflows/ultra.mjs` through the `Workflow` tool. The main thread still owns Act 0 — it establishes the baseline, runs the scanners, builds the work-list, and **decides the roster**; the script only executes it. Invoke with:
+
+```
+Workflow({ scriptPath: "~/.claude/buggie/workflows/ultra.mjs", args: {
+  root, roster: [{ agent, brief, files, label }], baseline, scanners, runDir, maxRounds
+}})
+```
+
+The script pipelines rather than batching: each specialist's findings enter the skeptic panel the moment *that* specialist finishes, so verification of the fast lenses overlaps the slow ones. It returns findings + refutations + coverage; the main thread writes them per-agent into `runDir` and runs `findings-merge.mjs`. It never fingerprints or dedupes itself.
+
+`--ultra` is the only mode that may use the `Workflow` engine, and passing the flag *is* the user's opt-in to that cost.
+
+### The honesty rules that parallelism makes easy to break
+
+- **A specialist that returned `[]` is not proof of cleanliness.** Say "the security lens found nothing in `app/api/`", never "the API is secure".
+- **An unstaffed lens is a gap, not a pass.** If no accessibility engineer ran, accessibility is `I` — not an A.
+- **Coverage is reported, not remembered.** The debrief's "what I did not test" is assembled from the `COVERAGE` records, not from recollection.
+- **Never invent a finding an agent did not return**, and never upgrade a `PROBABLE` to `CONFIRMED` because it sounds right to you. The confidence label belongs to the verification that happened, not to your impression.
+- **If an agent fails or returns unparseable output, say so and say what went unreviewed.** A crew of eight where two died is a crew of six, and the report must know it.
 
 ---
 
@@ -179,6 +305,26 @@ If the app is auth-gated: ask the user for test credentials (or a way to reach a
 
 Capture baseline `preview_screenshot` + `preview_snapshot`. Read boot console **through a dev-noise filter** (ignore HMR, StrictMode double-invoke, sourcemap notices) and report only genuine errors. If the app crashes on boot → `BUG-*` CRITICAL, and in the debrief the health grades for unbootable dimensions are `I`, not invented letters.
 
+### 0f — Green baseline gate 🟢 (skip only under `--triage`)
+
+**Prove what already passes before anyone hunts.** Run:
+
+```bash
+node ~/.claude/buggie/scripts/baseline-green.mjs <root>            # typecheck + tests
+node ~/.claude/buggie/scripts/baseline-green.mjs <root> --build    # + build (use under --fix)
+node ~/.claude/buggie/scripts/baseline-green.mjs <root> --quick    # typecheck only (fast scopes)
+```
+
+It discovers every workspace/package, runs each one's own typecheck/test/build scripts, and writes `.buggie/baseline-green.json` with **pre-existing failure signatures** (normalized `file::TSxxxx`, failing test names).
+
+Print its one-line result verbatim — *"typecheck clean across 11 projects, 1017 tests passing"* — and then act on it:
+
+- **Green** → any failure after this point was introduced by this run. That is what makes `--fix` verifiable.
+- **Not green** → the recorded failures are **pre-existing, not findings**. Hand the file path to every specialist. State the pre-existing count in the debrief; a run that starts red and ends red is not a regression, and reporting it as one destroys the report's credibility.
+- **No runnable scripts** → the baseline is **UNKNOWN, not green.** Say so plainly and grade correctness `I` unless you verify another way. Never let "no tests ran" read as "tests passed".
+
+This gate exists because the most common way a review wastes a team's afternoon is reporting a failure that was already there before anyone touched anything.
+
 ---
 
 ## Phase 1 — Code scan (static)
@@ -203,11 +349,18 @@ Apply the checks that fit the detected stack. If the stack isn't React/Next/Supa
 - **Silent caps / bounded "do-all":** grep for `LIMIT`, `Math.min(`, `.slice(0,`, `|| <n>`, `_MAX`, `take(`, `[:n]`. **Then triage** — a hit is a finding **only if** it bounds an operation the UI presents as exhaustive (verify-all, export, bulk action, "every X", a filter's option list). True pagination and an explicitly-labeled Top-N are **not** findings. **Trace from the UI call site**, not the signature: a `min(x, 400)` is still a 150-cap if the only caller never passes `x`. Each real hit → finding + a queued volume test (2e).
 - **Concurrency & limits:** unbounded `Promise.all(list.map(...))` fan-out (needs a pool), shared counters/budgets mutated by parallel tasks without atomicity, semaphores/locks not released in `finally`, outbound calls missing timeout + backoff-with-jitter + retry cap, missing/insane body-size and query limits.
 
-### 1c — Verify & classify
-For each candidate: trace reachability, check upstream guards, assign Confidence per the rubric. Suppress nothing; state doubt inline as UNVERIFIED. **Drop true duplicates** and **group repetitive LOWs** into a counted summary — that is triage, not suppression.
+### 1c — Verify adversarially (the skeptic panel)
+
+**The finder does not decide whether its finding is real.** Every candidate above LOW goes to `adversarial-skeptic` — a fresh agent given the claim and its location and *not* the finder's reasoning, whose job is to prove it wrong. Dispatch all skeptics for a specialist's findings in one message so they run concurrently; under `--ultra`, three lenses per finding.
+
+Apply the verdicts (see §Execution model · Act 2): `UPHELD` → CONFIRMED · `UNDECIDED` → UNVERIFIED with the blocker stated · `REFUTED` → dropped and logged to `.buggie/refuted-<date>.json` with the reason. Honour any `severity_adjustment` — a real finding rated two levels too high is its own kind of wrong.
+
+Then triage what survives: **drop true duplicates** and **group repetitive LOWs** into a counted summary. That is triage, not suppression.
+
+Under `--solo` or `--no-verify` there is no panel: trace reachability and upstream guards yourself, cap every finding at `PROBABLE`, and **say in the debrief that findings were not independently verified.**
 
 ### 1d — Report (and reconcile with baseline)
-Print a summary + findings sorted by severity then confidence. Fingerprint each. Split into **Action needed** (new/open) vs **Previously accepted (N, collapsed)** using `baseline.json`. Zero *actionable* findings is a valid, clearly-stated result.
+Print a summary + findings sorted by severity then confidence. **Fingerprint via `findings-merge.mjs`, never by hand.** Split into **Action needed** (new/open) vs **Previously accepted (N, collapsed)** using `baseline.json`. Note how many findings were killed by skeptics — a run where nothing was refuted usually means the panel didn't really try. Zero *actionable* findings is a valid, clearly-stated result.
 
 ---
 
@@ -372,13 +525,36 @@ Run in full/`--pm` (auto-runs boot + route discovery). Walk the 3–5 core journ
 
 Eligible: **CONFIRMED** findings, in scope (or app-wide only with `--fix-wide`). PROBABLE/UNVERIFIED and any UI/PM change require explicit user go-ahead. Anything touching **auth, payments, security, migrations, or destructive paths** requires `--approve` confirmation regardless of flags.
 
-Per fix:
-1. **Root cause** — evidence + reproduction steps + up to 3 ranked hypotheses; check recent git history.
-2. **Minimal fix** — matches existing style, adds proper error handling, no new side effects. **Never "fix" a 403 by widening a permission/policy** — diagnose *why* access is denied; broadening authz is a security regression, not a fix.
-3. **Blast radius** — who imports/uses the changed symbol/route.
-4. **Regression test** — write or update a test that fails before and passes after. A fix without a durable test is incomplete (buggie won't be here next release to re-click it).
-5. **Apply** (respect `--dry-run`/`--approve`) → **commit one finding per commit** with `fp:` → verify live (re-run the exact repro) → **check the diff for leftover debug logs / commented code** before considering it done.
-6. Update the finding to `fixed` in state so the next run can catch a REGRESSION.
+### 4a — Group into disjoint units
+
+Partition the eligible findings into **units whose file sets do not overlap** — no two units may name the same file. Unit size is whatever keeps the files disjoint; a unit is usually one subsystem (`auth-users`, `crm`, `scheduling`). Print the unit table with its file list before dispatching, and mark units touching auth/payments/deletion as **sensitive**.
+
+If two findings must edit the same file, they go in the **same** unit. Concurrent edits to one file corrupt both.
+
+### 4b — Dispatch fixers in parallel
+
+One `surgical-fixer` per unit, **all launched in a single message**. Each prompt carries: the unit's exact file list, the findings with their stated fixes, the project conventions the fixer must follow (read from `CLAUDE.md` and neighbouring code), and the concurrency contract:
+
+> Edit ONLY your listed files — other agents are editing others right now. Do not run the build, typecheck, or tests; a shared verification runs after. Do not commit or touch git state.
+
+Sensitive units are confirmed with the user first, one at a time, regardless of `--approve`. Under `--dry-run`, fixers report the diff they *would* apply and edit nothing.
+
+A fixer may return `applied: false` with a reason. **That is a success, not a failure** — it means the finding was wrong and the skeptic missed it. Record it and reopen the finding as refuted.
+
+### 4c — Verify once, against the recorded baseline
+
+After **all** units complete:
+
+1. Confirm no two units reported the same path in `files_touched`. If they did, the tree is suspect — stop, show the collision, and let the user decide before committing anything.
+2. Run typecheck + tests + build **once**, and compare against `.buggie/baseline-green.json`. **Only newly-broken things count.** A suite that was already red is not this run's regression, and demanding absolute green on a repo that started red guarantees a false alarm.
+3. Re-run each fixed finding's original repro.
+4. Regression-check untouched routes against the Phase 2 baseline snapshots.
+
+### 4d — Commit and record
+
+**One finding per commit**, `fp:` in the message, in the main thread — never by the fixers. Check each diff for leftover debug logs and commented code first. Then mark each finding `fixed` in state so the next run catches a REGRESSION.
+
+Per-fix quality bar, unchanged from v2 and enforced on every unit: root cause traced (not symptom patched) · minimal, style-matching change · blast radius checked · **never widen a permission to resolve a 403** · a regression test that fails before and passes after.
 
 ---
 
@@ -401,6 +577,14 @@ Present to a founding team, not as a tracker dump. Every section required.
 
 EXECUTIVE SUMMARY        [≤3 sentences: what the app does, the single most critical
                          finding, overall health.]
+
+BASELINE                 [typecheck clean across N projects, M tests passing]
+                         (or "N pre-existing failures — recorded, excluded from findings"
+                          or "UNKNOWN — no runnable typecheck/test scripts")
+
+CREW                     [N specialists: names] · [not staffed: names + why]
+                         [K candidates raised → R refuted by skeptics → F reported]
+                         (or "solo run — findings were not independently verified")
 
 CHANGE SINCE LAST RUN    NEW: x | STILL OPEN: y | RESOLVED: z | REGRESSIONS: r
                          (or "first run — no baseline")
@@ -425,20 +609,26 @@ PRODUCT ROADMAP INPUTS   [PM-*/ARCH-* items that belong on the backlog, not the 
 
 PREVIOUSLY ACCEPTED      [N findings suppressed via baseline.json — collapsed, one line.]
 
-WHAT I DID NOT TEST      [run-specific — derive from THIS run's gaps, not a template.
-                         e.g. "authenticated area X (no creds)", "cap Y (couldn't seed >N)",
-                         "payments (no test card)", "prod perf (dev build only)".]
+WHAT I DID NOT TEST      [assembled from the crew's COVERAGE records + the unstaffed
+                         lenses — not from memory. e.g. "authenticated area X (no creds)",
+                         "cap Y (couldn't seed >N)", "payments (no test card)",
+                         "prod perf (dev build only)", "accessibility (no agent staffed —
+                         graded I)". Name any agent that failed and what went unreviewed.]
 
 Report written to: .buggie/report-<...>.md
 ```
 
-Grades follow the severity findings: a CRITICAL open bug caps the relevant dimension at D or below. Two runs on unchanged code must produce the same grades — if you can't justify a grade from findings, it's `I`.
+Grades follow the severity findings: a CRITICAL open bug caps the relevant dimension at D or below. Two runs on unchanged code must produce the same grades — if you can't justify a grade from findings, it's `I`. **A dimension nobody was staffed for is always `I`** — an unexamined dimension has no grade, and quietly giving it an A is the most damaging thing this report can do.
 
 ---
 
 ## --triage mode
 
-Read entry file + deps manifest; **discover the auth handler** by grepping for the auth library/route (don't assume a path); `npm audit` (triaged); one boot + one screenshot + noise-filtered console. Skip deep phases. Output the debrief only, health scores marked approximate, "what I didn't look at" = almost everything (be honest). Not a substitute for a full run.
+Read entry file + deps manifest; **discover the auth handler** by grepping for the auth library/route (don't assume a path); `npm audit` (triaged); one boot + one screenshot + noise-filtered console. Skip deep phases.
+
+**Crew: 3** (`security-engineer`, `backend-architect`, `ux-auditor`), narrow file sets, **no skeptic panel** (everything caps at PROBABLE) and **no green-baseline gate** — a five-minute pulse cannot afford a full test suite. Say both out loud in the debrief.
+
+Output the debrief only, health scores marked approximate, "what I didn't look at" = almost everything (be honest). Not a substitute for a full run.
 
 ---
 
@@ -462,6 +652,11 @@ Non-interactive: no prompts, no fixes, no mutation without `--yes-unsafe-env` (d
 10. **Every fix ships a regression test and one-finding-per-commit; check the diff for debug leftovers.**
 11. **Honesty about coverage is mandatory** — "what I didn't test" is run-specific; use `I` grades where you couldn't test; a clean *actionable* report is a valid result.
 12. **Above-cap / load / bypass claims require a real mechanism** — if you couldn't seed the data, simulate the 429, or send the bypass request in this environment, mark it UNVERIFIED; never claim a test you didn't run.
+13. **Nobody verifies their own finding** — CONFIRMED requires either a live reproduction or a skeptic that tried to refute it and failed. Under `--solo`/`--no-verify`, nothing exceeds PROBABLE and the debrief says so.
+14. **Establish the baseline before hunting** — pre-existing failures are recorded and excluded, never reported as findings, and `--fix` is judged against the recorded baseline rather than absolute green.
+15. **Fixers never collide** — units have disjoint file sets, no fixer runs the build, no fixer touches git; verification happens once, centrally, after all units finish.
+16. **Fingerprints come from the script, never from your head** — `findings-merge.mjs` owns identity, dedupe, and the cross-run diff. Hand-computed ids drift and silently break the baseline ledger.
+17. **An unstaffed lens is a gap, not a pass** — a specialist returning `[]` means that lens found nothing, not that the area is clean; a lens nobody ran is `I`.
 
 ---
 
@@ -501,6 +696,18 @@ Buggie ships dependency-free Node scanners at `~/.claude/buggie/scripts/` that e
 node ~/.claude/buggie/scripts/slop-scan.mjs   <scope> [--json]   # Appendix A tells   → exit 1 on HIGH tells
 node ~/.claude/buggie/scripts/sec-scan.mjs    <scope> [--json]   # Appendix B CRITICALs → exit 1 on CRITICAL
 node ~/.claude/buggie/scripts/buggie-scan.mjs <scope> [--json]   # both, combined exit code
+
+# v3 — the crew's two deterministic pieces
+node ~/.claude/buggie/scripts/baseline-green.mjs <scope> [--build|--quick|--no-tests] [--json]
+    # Phase 0f. Discovers workspaces, runs each one's typecheck/test/build, prints
+    # "typecheck clean across N projects, M tests passing", records PRE-EXISTING
+    # failures to .buggie/baseline-green.json. Exit 1 if the baseline is not green.
+
+node ~/.claude/buggie/scripts/findings-merge.mjs <scope> --in <dir> [--json] [--ci] [--dry]
+    # Act 3. One *.json per agent in <dir>. Computes stable fingerprints, merges
+    # cross-agent duplicates (raising severity, recording corroboration), applies
+    # baseline.json, diffs vs findings-latest.json (NEW/STILL-OPEN/RESOLVED/REGRESSION).
+    # --ci exits 1 on any actionable CRITICAL/HIGH.
 ```
 
 - **Use them first** in Phase 2.7·VC Step 2 (slop) and Phase 1b (security); parse the `--json` output into findings, then add only the live-verified extras on top. This makes those phases deterministic and fast.
@@ -570,6 +777,7 @@ Run in Phase 1b (code) and test live in Phase 2.8 where possible. The premise: *
 ---
 
 ### Changelog
+- **3.0.0** — **The crew.** Buggie stopped being one agent running eight phases in sequence and became a review firm. Five acts: intake → parallel specialist fan-out → adversarial verification → synthesis → parallel fixing. **13 reusable specialist agents** live at `~/.claude/agents/` (security-engineer, backend-architect, data-engineer, frontend-developer, ux-auditor, accessibility-engineer, performance-engineer, code-reviewer, technical-writer, product-manager, adversarial-skeptic, surgical-fixer, completeness-critic); hunters are **read-only by tool grant**, not just by instruction, so safe-by-default is enforced by the harness. Roster is staffed from the repo's actual work-list and printed with a reason per specialist plus an explicit "not staffed" line. **Phase 0f green-baseline gate** (`baseline-green.mjs`) proves and records what already passes, so pre-existing failures can never be reported as findings and `--fix` is judged against the recorded baseline instead of absolute green. **Phase 1c replaced self-verification with a skeptic panel** — every non-LOW finding is attacked by an agent that never saw the finder's reasoning, with `UPHELD`/`UNDECIDED`/`REFUTED` verdicts mapping onto the confidence rubric and refuted findings logged rather than silently dropped; CONFIRMED now *means* something. **Phase 4 fix fan-out** over disjoint file units with one shared verification and central commits, porting the pattern that fixed 44 bugs across 16 units in agency-os. `findings-merge.mjs` owns fingerprinting, cross-agent dedupe (with corroboration counts), baseline reconciliation and the cross-run diff, so identity stops drifting between runs. New flags `--ultra` (12+ specialists, 3-lens panel, completeness loop, Workflow engine), `--solo` (v2 behaviour), `--crew N`, `--no-verify`. Three new hard rules — nobody verifies their own finding, an unstaffed lens is `I` not a pass, fixers never collide.
 - **2.3.0** — Added deterministic, dependency-free Node scanners at `~/.claude/buggie/scripts/` (`slop-scan`, `sec-scan`, `buggie-scan`) that execute the mechanical half of Appendices A & B with file:line evidence and CI-gating exit codes; `.buggierc.json` `allow`-list for owned choices. Wired Phase 2.7·VC Step 2 and Phase 1b to run the scanners first, then layer live verification. Verified against fixtures (tells + criticals gate to exit 1; clean exits 0). Companion build-time rule ("Anti-Vibe-Coded Standard" — brand anchor + tell blacklist + 3 critical security defaults) added to the global `CLAUDE.md` so the model builds anchored instead of only being audited after.
 - **2.2.0** — Folded in two concrete catalogs to fight vibe-coded output at the mechanical level (where prompting fails). **Appendix A — AI-slop design tells:** a ranked catalog with literal grep/computed-style detection and a brand-anchored cure for each (AI-purple/gradients, permanent dark theme, gradient hero text, neon glow, emoji-icons, untouched shadcn/Inter defaults, the centered-hero+3-card skeleton, left-border rails, all-caps eyebrows, filler blocks, placeholder content, over-rounding, marketing whitespace, mesh blobs, generic copy). Added Phase 2.7·VC "vibe-coded tell sweep" whose root-cause step forces a *brand anchor* (one non-violet brand color, deliberate type/radius/shadow/theme) and can seed a `DESIGN.md` from a real reference system under `--fix`. **Appendix B — AI-generated-code security checklist:** 17 vuln classes AI ships insecure by default, each assumed vulnerable-until-guarded, wired into Phase 1b/2.8, with DB-exposure, client-bundle secrets, and unauthenticated routes escalated to CRITICAL and a live "check these three first" rule. Includes the AI-specific hallucinated-package/typosquat check. Sources credited in each appendix.
 - **2.1.0** — Expanded Phase 2.7 into a full UI/UX quality sweep with a dedicated mode (`--ux`) and new categories (`consistency`, `motion`, `navigation`): visual/component consistency measured against the app's *own* baseline (token drift, duplicate variants, dead space, alignment, formatting); motion/animation coverage (missing hover/press/state/route/skeleton motion, broken animation — reduced-motion violations, CLS-causing property animation, jank/flicker/never-completes, libraries fighting over transforms, instant-unmount/missing-exit, inconsistent durations); navigation integrity (dead/wrong links, active-state, mobile drawer, deep-link + back/forward, focus & scroll on route change, breadcrumbs, orphaned routes); implementation defects (clipped/non-portaled overlays, z-index/stacking, unhandled loading/empty/error states, hydration & key/console warnings, responsive breakage, focus-visible, CLS). All evidence-gated, reduced-motion-aware, and fixes stay within the project's own components/tokens.

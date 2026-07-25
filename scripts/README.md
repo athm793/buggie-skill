@@ -1,6 +1,9 @@
 # buggie scanners
 
-Deterministic, dependency-free Node scanners that back `/buggie`'s Appendix A (design tells) and Appendix B (security). They turn "don't make it look vibe-coded / don't ship it insecure" into a **grep you can gate CI on** — no model judgment required for the mechanical checks.
+Deterministic, dependency-free Node scripts that back `/buggie`. Two jobs:
+
+- **The scanners** (`slop-scan`, `sec-scan`, `buggie-scan`) execute Appendix A (design tells) and Appendix B (security) — turning "don't make it look vibe-coded / don't ship it insecure" into a **grep you can gate CI on**, no model judgment required.
+- **The crew's two mechanical pieces** (`baseline-green`, `findings-merge`) hold the parts of a v3 multi-agent run that must not be improvised: proving what already passes, and owning finding identity across agents and across runs.
 
 Canonical location: `~/.claude/buggie/scripts/`. Copy this folder into a project as `.buggie/scripts/` to run it locally / in CI, or run it in place pointing at a project root.
 
@@ -14,11 +17,31 @@ node ~/.claude/buggie/scripts/buggie-scan.mjs .      # both, combined exit code
 
 # machine-readable
 node ~/.claude/buggie/scripts/buggie-scan.mjs . --json
+
+# crew run: prove the baseline first, merge the crew's findings after
+node ~/.claude/buggie/scripts/baseline-green.mjs .                     # typecheck + tests
+node ~/.claude/buggie/scripts/baseline-green.mjs . --build             # + build (before --fix)
+node ~/.claude/buggie/scripts/baseline-green.mjs . --quick             # typecheck only
+node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x  # one *.json per agent
 ```
 
 Requires Node 18+ (ESM). No `npm install`.
 
-## What each checks
+## The crew scripts (v3)
+
+**baseline-green.mjs** — discovers every workspace/package (npm/yarn/pnpm workspaces, or sibling repos when none are declared), runs each one's own typecheck/test/build scripts, and prints the honest one-liner: `typecheck clean across 11 projects, 1017 tests passing`. Writes `.buggie/baseline-green.json` recording **pre-existing failures** as normalized signatures (`src/a.ts::TS2345`, failing test names) so a specialist can never report already-broken code as a new finding, and `--fix` is judged against the recorded baseline instead of absolute green. Exit 1 when the baseline is not green. A repo with no runnable scripts reports the baseline as **UNKNOWN, not green** — "no tests ran" must never read as "tests passed".
+
+**findings-merge.mjs** — takes one JSON array per agent and owns everything about finding *identity*, because that is exactly where a model improvising by hand drifts:
+
+- **Stable fingerprints** — `sha1(type|category|file|anchor|claim-key)`, anchored on a symbol rather than a line number, so the same defect keeps its id while code moves around it.
+- **Cross-agent dedupe** — findings sharing file + anchor + category are compared by Jaccard overlap on crudely-stemmed claim words (threshold 0.3), so the security engineer's "can escalate privileges" and the backend architect's "privilege escalation without an actor check" merge into one record marked `×2 agents`. Corroboration by two independent specialists is signal and is preserved; the higher severity reading wins, and it brings its claim, type, and fix with it.
+- **Baseline reconciliation** — anything `accepted`/`wontfix` in `.buggie/baseline.json` is suppressed to a collapsed count; anything marked `fixed` that reappears is flagged **REGRESSION**.
+- **Cross-run diff** — NEW / STILL OPEN / RESOLVED against `.buggie/findings-latest.json`.
+- `--ci` exits 1 on any actionable CRITICAL/HIGH. `--dry` skips writing state.
+
+Honest limit: identity is anchored to a natural-language claim, so heavily reworded claims can mint a new id. File + anchor + category carry most of the weight, which is why specialists are told to anchor on a stable symbol.
+
+## What each scanner checks
 
 **slop-scan.mjs** — grep + heuristic for the ranked tells: AI-purple/violet gradients, gradient hero text, neon glow, emoji-as-icons, Inter-default, left-border rails, all-caps eyebrows, over-rounding, mesh blobs, placeholder content, generic copy, and permanent-dark-theme (dark bg + no toggle). HIGH tells gate CI; MED tells are review-only. Each hit prints the file:line and the anchored cure.
 
