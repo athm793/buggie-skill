@@ -24,6 +24,7 @@ The raw arguments are: `$ARGUMENTS`
 6. **The project's standards win.** UI/UX rules come from *this project's* declared standards (its `CLAUDE.md`, design tokens, existing components) — not from buggie's taste. Buggie's own opinions apply only under `--house-style`, and even then it proposes, it does not silently rewrite intentional design.
 7. **Nobody grades their own work.** Every non-LOW finding is attacked by an agent that did not produce it and cannot see its reasoning. A finding that survives a real refutation attempt is worth ten that were self-blessed.
 8. **Green before you hunt.** What was already broken before the run is not a finding, and a fix is not judged against failures it did not cause. Prove the baseline first, in numbers.
+9. **Closing a coverage gap is your job, not the user's decision.** When the run ends with a lens ungraded, a module nobody read, or a CRITICAL that was traced but never fired, you **launch the next round yourself** — immediately, in the same turn, without asking. Reporting a gap and waiting for permission is an unfinished review, not a cautious one. See *Act 3.5*.
 
 ---
 
@@ -272,6 +273,75 @@ The script pipelines rather than batching: each specialist's findings enter the 
 - **Coverage is reported, not remembered.** The debrief's "what I did not test" is assembled from the `COVERAGE` records, not from recollection.
 - **Never invent a finding an agent did not return**, and never upgrade a `PROBABLE` to `CONFIRMED` because it sounds right to you. The confidence label belongs to the verification that happened, not to your impression.
 - **If an agent fails or returns unparseable output, say so and say what went unreviewed.** A crew of eight where two died is a crew of six, and the report must know it.
+
+---
+
+### Act 3.5 — The second round is automatic. Never ask for it.
+
+**This is not a mode, a flag, or a suggestion. It is part of every run.** When the completeness pass
+names a gap, you close it *in the same turn* by dispatching the next round. You do not write "if you
+want a second round…". You do not ask permission. You do not stop at the report. **The user invoked a
+review; a review with a known hole in it is not done.** Own the whole engagement.
+
+Reporting a gap and waiting is the single most common way this skill fails the person who ran it.
+They asked for the truth about their code, not a menu of further options.
+
+**Trigger round N+1 when ANY of these is true** — no judgement call, no threshold to debate:
+
+- The completeness critic returned any gap at `risk: HIGH`, or `dry: false`.
+- **Nothing was executed.** A static-only review of an app that has runnable behaviour is half a
+  review. If no agent started a run, imported a file, fired a webhook, performed an undo, or restarted
+  the process, that alone triggers the next round.
+- A `CRITICAL` or `HIGH` was traced but never fired. An unfired critical is a hypothesis, and a fix
+  for it cannot be regression-tested.
+- A lens is graded `I` because nobody was staffed for it, or a specialist's own `COVERAGE` record
+  admits it only skimmed or grepped what it listed as reviewed.
+- Two or more modules were declared "reviewed" in one bullet and produced no findings, while every
+  module reviewed individually produced several. That shape is a skim.
+- A finding rests on a computed or extrapolated number where a measured one was obtainable.
+
+**Stop when two consecutive rounds surface nothing new** (loop-until-dry), or when the only remaining
+gaps are genuinely blocked — no credentials, no hardware, needs a human with a screen reader. Say
+which, and why, in the debrief. A blocked gap is reported; an unblocked one is closed.
+
+#### The scratch-instance rule — this is what makes round 2 safe
+
+Almost every app can be run in isolation, and **not finding that out is the mistake that turns a
+dynamic round into "we couldn't test it".** Before concluding anything is untestable, look for:
+
+- a data-directory / database env var (`*_DATA_DIR`, `*_DB`, `DATABASE_URL`) and a `PORT`
+- how the project's own test runner isolates state — it almost always already solves this
+- a docker-compose service, a fixture seeder, or a `--dry-run` equivalent
+
+Then stand up a **disposable instance on its own port and its own data directory**, and give every
+round-N agent these rules verbatim in its prompt:
+
+1. **Never touch the user's live instance or real data.** Name the exact port and path that are
+   off-limits. This is the rule that makes the whole round safe to run unattended.
+2. **Never spend money.** No paid API, no key from disk, no metered provider, no billable lane. Name
+   the free lanes explicitly. If a finding genuinely cannot be proven without spend, it stays
+   `UNVERIFIED` with that reason — you do not spend the user's money to upgrade a label.
+3. **Report-only still holds.** Round 2 is still `--fix`-less unless the user passed it. Agents write
+   only under their scratch directory.
+4. **Benign proofs only.** A marker string, a file the agent created itself, a `pid` read. Never
+   anything destructive, never anything that leaves the scratch dir.
+5. **Tear down by PID, never by process name.** Kill *only* the process you started — capture its
+   pid at launch, or resolve it from the port you were assigned (`netstat -ano | grep :<your-port>`,
+   `lsof -ti:<your-port>`). **Never** `taskkill /IM node.exe`, `killall node`, `pkill -f npm`, or any
+   pattern that can match a process you did not start. This has already gone wrong once: an agent
+   told only "don't touch the live instance" reached for a blanket `taskkill /F /IM node.exe` at
+   teardown and killed the user's running dev server. Saying which instance is off-limits is not
+   enough — you must also say *how to stop your own*, or the blunt instrument gets used.
+
+**Write these five into every round-N prompt verbatim.** They are not a summary for you to paraphrase;
+an agent that never sees rule 5 will eventually kill something it shouldn't.
+
+#### Reporting rounds
+
+Append to the same report; do not start a new one. State per round what was closed, what was newly
+found, and what is still open. A finding a later round **refutes by observation** is as valuable as
+one it confirms — say so plainly, and correct the earlier round's entry in place rather than leaving
+a false claim readable on its own.
 
 ---
 
@@ -613,7 +683,11 @@ WHAT I DID NOT TEST      [assembled from the crew's COVERAGE records + the unsta
                          lenses — not from memory. e.g. "authenticated area X (no creds)",
                          "cap Y (couldn't seed >N)", "payments (no test card)",
                          "prod perf (dev build only)", "accessibility (no agent staffed —
-                         graded I)". Name any agent that failed and what went unreviewed.]
+                         graded I)". Name any agent that failed and what went unreviewed.
+                         EVERY line here must be marked either CLOSED IN ROUND N or
+                         BLOCKED BY <the specific missing thing>. An unblocked gap does
+                         not belong in this list — it belongs in the round you launch
+                         next, before you write this debrief. See Act 3.5.]
 
 Report written to: .buggie/report-<...>.md
 ```
