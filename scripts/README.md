@@ -41,6 +41,29 @@ Requires Node 18+ (ESM). No `npm install`.
 
 Honest limit: identity is anchored to a natural-language claim, so heavily reworded claims can mint a new id. File + anchor + category carry most of the weight, which is why specialists are told to anchor on a stable symbol.
 
+## ui-probe.js — the live one (injected, not run)
+
+Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: twelve computed-style
+checks — dead space, translucent status fills, non-tabular digits, un-enhanced native selects, table header
+parity/sortability/sentence case, horizontal overflow, missing hover/press, native `title=`, resting shadows, vibe
+tells, CLS/wrapping — plus `enumerate()`, whose DOM-order list of every interactive node **is** the sweep checklist.
+It scopes itself to the open drawer/modal if there is one, else the visible view.
+
+```bash
+cp ~/.claude/buggie/scripts/ui-probe.js <app-static-dir>/_buggie-probe.js   # and gitignore it
+```
+
+Then inject a **same-origin `<script src>` tag** (not `eval` — any sane CSP blocks `unsafe-eval`) and call
+`__AUDIT.snapshot()` / `__AUDIT.enumerate()`. A reload wipes `window.__AUDIT`; re-inject after every navigation.
+
+Because it returns counts, the proof that a fix landed is a **pre/post diff of those counts**, not another screenshot.
+
+**Hand-check a sample of its hits on the first surface of every run.** This is the one scanner whose output can be
+entirely fictional while looking authoritative — a probe reporting "149/149 controls fail" is measuring itself. The
+false-positive traps already fixed (and documented in the file header): focus rings can't be probed by `.focus()`;
+wrapping is `Range.getClientRects().length`, never `scrollHeight/lineHeight`; enhanced selects keep their native node;
+`clip: rect(0,0,0,0)` nodes aren't visible; disabled controls legitimately have no `:hover`.
+
 ## What each scanner checks
 
 **slop-scan.mjs** — grep + heuristic for the ranked tells: AI-purple/violet gradients, gradient hero text, neon glow, emoji-as-icons, Inter-default, left-border rails, all-caps eyebrows, over-rounding, mesh blobs, placeholder content, generic copy, and permanent-dark-theme (dark bg + no toggle). HIGH tells gate CI; MED tells are review-only. Each hit prints the file:line and the anchored cure.

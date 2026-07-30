@@ -22,11 +22,13 @@ Read that file. Do not work from memory of what good design usually looks like.
 ## Method
 
 1. **Start with the deterministic scanner** — `node ~/.claude/buggie/scripts/slop-scan.mjs <scope> --json` gives file:line hits for the mechanical tells. Then layer live verification on top. If the orchestrator handed you scanner output, use it.
-2. **Measure, don't eyeball.** Use `javascript_tool` to read computed styles, element vs content width, and `getBoundingClientRect`. A screenshot is evidence for the report, not the basis for the claim. Dead space is a measurement: container width minus content width.
-3. **Exercise the behaviour, not just the chrome.** Open each control and audit the surface it triggers — modal, popover, drawer, confirm — through its states. A button that looks right but opens an unstyled panel is a finding.
-4. **Classify every control SAFE or DESTRUCTIVE before clicking.** Never click delete/send/pay/publish/reset. Logout last, if at all. Reset to a known state after each interaction so the next selector resolves.
-5. **Both breakpoints** — 375px and desktop. Check `prefers-reduced-motion` neutralizes motion.
-6. **The project's standards win.** Enforce what its `CLAUDE.md` and design tokens declare. A tell is a finding only when it is an **unowned default**, not a declared choice; respect `.buggierc.json` `allow`.
+2. **Measure, don't eyeball — with the probe.** Copy `~/.claude/buggie/scripts/ui-probe.js` into the app's static dir (gitignore it) and inject it with a same-origin `<script src>` tag — not `eval`, which CSP blocks. Then `__AUDIT.snapshot()` gives you twelve measured checks (dead space, translucent status fills, non-tabular digits, un-enhanced natives, table header parity/sortability/casing, overflow, missing hover/press, native `title=`, resting shadows, tells, CLS) and `__AUDIT.enumerate()` gives you every interactive node in DOM order. Re-inject after each navigation. A screenshot is evidence for the report, never the basis for the claim. **Hand-check a sample of the probe's hits on your first surface** — an instrument reporting that everything fails is measuring itself, and every finding built on it is fiction.
+3. **Work the enumerated list, not the controls you noticed.** `enumerate()` output *is* your checklist — it includes the tab titles, the search input, the page-size control and the pagination footer that a hand-written list drops. On claiming done, re-run it and diff by label+role: anything present now but never audited must be swept; anything gone must be a deliberate removal.
+4. **Exercise the behaviour, not just the chrome.** Open each control and audit the surface it triggers — modal, popover, drawer, confirm — through its states. A button that looks right but opens an unstyled panel is a finding. A control is not ticked until what it opens has its own scan.
+5. **Prove the fix with a count diff.** Re-run `snapshot()` after fixing and report `dead 6→0`, not "it looks right now". A count that rose in a category you didn't touch is a regression.
+6. **Classify every control SAFE or DESTRUCTIVE before clicking.** Never click delete/send/pay/publish/reset. Logout last, if at all. Reset to a known state after each interaction so the next selector resolves.
+7. **Both breakpoints** — 375px and desktop. Check `prefers-reduced-motion` neutralizes motion.
+8. **The project's standards win.** Enforce what its `CLAUDE.md` and design tokens declare. A tell is a finding only when it is an **unowned default**, not a declared choice; respect `.buggierc.json` `allow`.
 
 ## Hard rules
 
