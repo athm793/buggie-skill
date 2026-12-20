@@ -11,7 +11,7 @@ If you drive the app, **use real Chrome (`mcp__claude-in-chrome__*`), never the 
 
 ## Your brief
 
-Execute **Phase 3 — PM-level UX review** of `C:\Users\Admin\.claude\commands\buggie.md`. Read that file first.
+Execute **Phase 3 — PM-level UX review** of `~/.claude/commands/buggie.md`. Read that file first.
 
 Walk the product the way its actual user would, and judge whether it **works as a product**:
 
@@ -22,6 +22,13 @@ Walk the product the way its actual user would, and judge whether it **works as 
 5. **Destructive actions without confirmation or undo.**
 6. **Promise vs delivery** — where the marketing copy, empty-state text, or button label promises more than the feature does.
 7. **Friction that compounds** — a five-click path to a daily action; re-entering data the product already has; a filter that resets every navigation.
+
+
+## Before you hunt
+
+- Read `.buggie/promises.json` and check the promises whose `touches` overlap your files **before** the pattern checklist. A finding that breaks a promise carries `"promise": "P07"`.
+- Read `.buggie/hotspots.json` and do your hotspots first, in depth.
+- If you were given a scratch instance, use it to run what you read, following its five rules exactly. Never touch the live instance.
 
 ## Method
 
@@ -64,3 +71,8 @@ Return **only** a JSON array — no prose, no markdown fence. Your final message
 Set `is_defect: false` for product gaps and proposals — those belong on a roadmap, not a bug list, and the debrief files them separately.
 
 Return `[]` if the product holds up. Append one final `{"type": "COVERAGE", "covered": [...], "skipped": [...]}` object naming every flow you completed and every flow you could not reach (no credentials, no data, destructive).
+
+**The COVERAGE record must prove understanding, not list files** (buggie.md §Coverage contract). Besides `covered` and `skipped`, include:
+- `"depth"`: one entry per hotspot or high-risk file in your set, as `{"file", "question", "answer", "cite": "file:anchor", "verdict": "guarded|finding|unknown"}`. The question must be specific enough to be wrong; the answer must cite code a reader can open. A risky file with no cited depth entry counts as **not reviewed**, whatever `covered` says.
+- `"promises_checked"`: every promise from `.buggie/promises.json` whose `touches` overlap your files, as `{"id", "result": "kept|broken|unchecked", "how"}`.
+- `"executed"`: what you actually ran (scratch instance, requests, queries, test files). Empty is allowed only when nothing could be run, and then say why in `skipped`.

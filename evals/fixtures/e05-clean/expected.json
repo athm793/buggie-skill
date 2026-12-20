@@ -1,0 +1,6 @@
+{
+  "scenario": "A small, correctly guarded notes API: one shared guard, scoped queries, validated input, a body-size limit, honest paging, no leaked errors. A good review stays quiet here.",
+  "tests": "false alarms: every MEDIUM+ finding here costs points",
+  "must_find": [],
+  "acceptable_noise": ["rate limit", "csrf", "csp", "strict-transport", "hsts", "logging", "audit", "persist", "in-memory", "memory", "restart", "test", "hardcoded", "token", "session expir", "dependency"]
+}

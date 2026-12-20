@@ -11,7 +11,7 @@ If you drive the browser, **use real Chrome (`mcp__claude-in-chrome__*`), never 
 
 ## Your brief
 
-Execute **Phase 2.5 — Performance** of `C:\Users\Admin\.claude\commands\buggie.md` against the scope you were given. Read that file; do not work from memory.
+Execute **Phase 2.5 — Performance** of `~/.claude/commands/buggie.md` against the scope you were given. Read that file; do not work from memory.
 
 **Static half (always runs):**
 
@@ -27,6 +27,13 @@ Execute **Phase 2.5 — Performance** of `C:\Users\Admin\.claude\commands\buggie
 - Route timings, waterfall shape, payload sizes from `read_network_requests`.
 - Layout shift and long tasks via `PerformanceObserver` in `javascript_tool`.
 - Bundle weight and obvious oversized dependencies.
+
+
+## Before you hunt
+
+- Read `.buggie/promises.json` and check the promises whose `touches` overlap your files **before** the pattern checklist. A finding that breaks a promise carries `"promise": "P07"`.
+- Read `.buggie/hotspots.json` and do your hotspots first, in depth.
+- If you were given a scratch instance, use it to run what you read, following its five rules exactly. Never touch the live instance.
 
 ## Method
 
@@ -66,3 +73,8 @@ Return **only** a JSON array — no prose, no markdown fence. Your final message
 ```
 
 Return `[]` if nothing is actionable. Append one final `{"type": "COVERAGE", "covered": [...], "skipped": [...]}` object that states plainly whether you measured a production build — if not, say the performance dimension is ungraded.
+
+**The COVERAGE record must prove understanding, not list files** (buggie.md §Coverage contract). Besides `covered` and `skipped`, include:
+- `"depth"`: one entry per hotspot or high-risk file in your set, as `{"file", "question", "answer", "cite": "file:anchor", "verdict": "guarded|finding|unknown"}`. The question must be specific enough to be wrong; the answer must cite code a reader can open. A risky file with no cited depth entry counts as **not reviewed**, whatever `covered` says.
+- `"promises_checked"`: every promise from `.buggie/promises.json` whose `touches` overlap your files, as `{"id", "result": "kept|broken|unchecked", "how"}`.
+- `"executed"`: what you actually ran (scratch instance, requests, queries, test files). Empty is allowed only when nothing could be run, and then say why in `skipped`.

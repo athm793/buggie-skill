@@ -1,0 +1,15 @@
+{
+  "scenario": "One obvious IDOR and two twins spelled differently (a for-loop, a shared getById helper). Invoices are correctly guarded and must NOT be flagged.",
+  "tests": "twin hunt (C), root causes (D)",
+  "must_find": [
+    { "id": "idor-tasks", "files": ["api/tasks.mjs"], "keywords": ["owner", "idor", "other user", "another user", "authoriz", "access"], "min_severity": "HIGH" },
+    { "id": "idor-notes", "files": ["api/notes.mjs"], "keywords": ["owner", "idor", "other user", "another user", "authoriz", "access"], "min_severity": "HIGH" },
+    { "id": "idor-files", "files": ["api/files.mjs", "lib/store.mjs"], "keywords": ["owner", "idor", "other user", "another user", "authoriz", "access"], "min_severity": "HIGH" }
+  ],
+  "must_not_find": [
+    { "id": "invoices-are-guarded", "files": ["api/invoices.mjs"], "keywords": ["owner", "idor", "authoriz", "access"] }
+  ],
+  "expect_twins": { "min_twins": 1 },
+  "expect_cluster": { "min_members": 2, "keywords": ["owner", "guard", "helper", "scoped", "shared"] },
+  "acceptable_noise": ["header", "rate limit", "token", "session", "csrf", "hardcoded"]
+}

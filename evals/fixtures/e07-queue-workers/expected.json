@@ -1,0 +1,12 @@
+{
+  "scenario": "A welcome-email queue and a digest cron. Planted: the queue lives in memory (lost on restart/deploy); the email is recorded as sent before the provider times out, then retried, so users get duplicates (non-idempotent handler); retries have no cap, backoff or permanent-error check, so a malformed address retries forever; the job is enqueued before the user is saved; the digest runs once per instance, can overlap, and marks users digested even when the send fails.",
+  "tests": "Phase 1.6 section B (jobs, queues, workers) and I (more than one instance)",
+  "must_find": [
+    { "id": "queue-in-memory", "files": ["lib/queue.mjs"], "keywords": ["memory", "restart", "deploy", "lost", "durable", "persist"], "min_severity": "HIGH" },
+    { "id": "duplicate-emails", "files": ["lib/mailer.mjs", "lib/queue.mjs", "server.mjs"], "keywords": ["duplicate", "idempot", "twice", "again", "already sent", "re-send", "resend"], "min_severity": "HIGH" },
+    { "id": "retry-forever", "files": ["lib/queue.mjs"], "keywords": ["retry", "attempt", "cap", "forever", "backoff", "poison", "dead-letter", "dead letter", "permanent"], "min_severity": "MEDIUM" },
+    { "id": "enqueue-before-save", "files": ["server.mjs"], "keywords": ["before", "enqueue", "saved", "order", "race", "not found yet", "outbox"], "min_severity": "MEDIUM" },
+    { "id": "cron-per-instance", "files": ["server.mjs"], "keywords": ["instance", "each copy", "every copy", "duplicate digest", "lock", "once per", "copies", "replica"], "min_severity": "MEDIUM" }
+  ],
+  "acceptable_noise": ["auth", "rate limit", "validation", "regex", "body size", "users in memory", "header"]
+}

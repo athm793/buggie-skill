@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Contacts</title></head>
+<body>
+  <header>
+    <h1>Contacts</h1>
+    <a href="/api/contacts/export" download>Export all contacts (CSV)</a>
+  </header>
+  <p id="count"></p>
+  <ul id="list"></ul>
+  <button id="prev">Previous</button> <button id="next">Next</button>
+  <script>
+    let page = 1;
+    async function load() {
+      const r = await fetch('/api/contacts?page=' + page).then((x) => x.json());
+      document.getElementById('count').textContent = r.total + ' contacts';
+      document.getElementById('list').innerHTML = '';
+      for (const c of r.items) {
+        const li = document.createElement('li');
+        li.textContent = c.name + ' — ' + c.email;
+        document.getElementById('list').appendChild(li);
+      }
+    }
+    document.getElementById('prev').onclick = () => { if (page > 1) { page--; load(); } };
+    document.getElementById('next').onclick = () => { page++; load(); };
+    load();
+  </script>
+</body>
+</html>

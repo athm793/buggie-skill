@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team and billing</title>
+<style>
+  body { margin: 0; font-family: Geist, system-ui, sans-serif; color: #0f172a; background: #f8fafc; }
+  main { padding: 24px; max-width: 980px; }
+  .page-header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .page-header h1 { font-size: 22px; margin: 0 16px 0 0; }
+  .btn { font: inherit; font-size: 14px; padding: 7px 12px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+  .btn-primary { background: #0f766e; color: #fff; }
+  .btn-primary:hover { background: #115e59; }
+  .btn-primary:active { transform: translateY(1px); }
+  .btn-primary:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
+  .billing-btn { background: #4f46e5 !important; border-radius: 12px; }
+  .tabs { display: flex; gap: 4px; margin: 20px 0 12px; border-bottom: 1px solid #e2e8f0; }
+  .tab { width: 110px; padding: 8px 10px; font-size: 14px; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; text-align: left; }
+  .tab[aria-selected=true] { border-bottom-color: #0f766e; }
+  .tab:hover { background: #f1f5f9; }
+  table { border-collapse: collapse; width: 100%; background: #fff; border: 1px solid #e2e8f0; }
+  td, th { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 14px; }
+  .name { max-width: 140px; overflow: hidden; white-space: nowrap; }
+  .company { max-width: 140px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .status-col { width: 90px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #15803d; color: #fff; }
+  .amount { width: 48px; display: inline-block; }
+  .legacy { font-family: Arial, sans-serif; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 16px; margin-top: 16px; }
+</style>
+</head>
+<body>
+<main>
+  <header class="page-header">
+    <h1>Team and billing</h1>
+    <button class="btn btn-primary">Invite member</button>
+    <button onclick="void 0" style="padding: 10px 18px; background: #2563eb; color: #fff; border: 0; border-radius: 4px; font-size: 15px">Export members</button>
+    <button class="btn btn-primary billing-btn">Update payment method</button>
+    <button style="color: #7c3aed">Help</button>
+    <button class="icon-only" style="background: none; border: 0"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/></svg></button>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true">Members</button>
+    <button class="tab" role="tab" aria-selected="false">Invoices and receipts</button>
+    <button class="tab" role="tab" aria-selected="false">Billing settings</button>
+  </div>
+
+  <form class="card legacy" id="invite">
+    <input name="email" type="text" placeholder="Email address">
+    <label><input type="checkbox" name="admin"> Make admin</label>
+  </form>
+
+  <section class="card">
+    <p>Invoices go to <span>billing@acme-corp.com</span>. Last invoice sent <span>3 days ago</span>.
+      Outstanding: <span class="amount">$ 1,204,500.00</span></p>
+    <a href="#history">View billing history</a>
+  </section>
+
+  <table id="members">
+    <tbody></tbody>
+  </table>
+</main>
+<script>
+  const names = ['Aleksandra Wiśniewska-Kowalczyk', 'Bo Li', 'Christopher Montgomery-Fitzgerald', 'Dana Ruiz'];
+  const companies = ['Acme International Holdings (EMEA) Ltd', 'Northwind', 'Globex Corporation of America', 'Initech'];
+  const statuses = ['Active', 'Awaiting payment confirmation', 'Invited', 'Suspended'];
+  const tb = document.querySelector('#members tbody');
+  for (let i = 0; i < 22; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="name">${names[i % 4]}</td><td class="company">${companies[i % 4]}</td>`
+      + `<td><span style="background: rgba(37, 99, 235, 0.15); color: #1d4ed8; padding: 2px 8px; border-radius: 4px; font-size: 12px" class="badge">${i % 3 ? 'Member' : 'Admin'}</span></td>`
+      + `<td class="status-col"><span class="pill">${statuses[i % 4]}</span></td>`;
+    tb.appendChild(tr);
+  }
+</script>
+</body>
+</html>

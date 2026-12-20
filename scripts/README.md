@@ -23,6 +23,8 @@ node ~/.claude/buggie/scripts/baseline-green.mjs .                     # typeche
 node ~/.claude/buggie/scripts/baseline-green.mjs . --build             # + build (before --fix)
 node ~/.claude/buggie/scripts/baseline-green.mjs . --quick             # typecheck only
 node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x  # one *.json per agent
+node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x --causes .buggie/root-causes.json --dry
+node ~/.claude/buggie/scripts/hotspots.mjs .                           # rank files by git history
 ```
 
 Requires Node 18+ (ESM). No `npm install`.
@@ -41,10 +43,24 @@ Requires Node 18+ (ESM). No `npm install`.
 
 Honest limit: identity is anchored to a natural-language claim, so heavily reworded claims can mint a new id. File + anchor + category carry most of the weight, which is why specialists are told to anchor on a stable symbol.
 
+**findings-merge `--causes`** — checks a `root-causes.json` written by the main thread against the real fingerprints: every member must exist, sit in at most one cluster, and each cluster needs two or more members and a named mechanism. Prints clusters worst-first and the findings that fit none. Without `--causes`, the merge still reports twin families (`variant_of`), promise status (kept / broken / unchecked, against `.buggie/promises.json`) and every agent's depth entries, including how many lack a cite.
+
+**hotspots.mjs** — reads `git log` once (default: last 12 months) and ranks live source files by commits, fix commits, distinct authors and recency. Writes `.buggie/hotspots.json`. Under 50 commits in range, it says the ranking is noise. Outside a git repo, it says so and exits 0.
+
+**backend-census.mjs** — the starting list for Phase 1.6: route handlers (framework and hand-rolled), jobs, queues and schedulers (in-process and platform), outbound calls and whether a timeout is visible near each, env-held keys and key lists, provider/fallback lists, module-level mutable state, signal handlers, `Promise.all` fan-out, retry loops and whether jitter is visible, error bodies sent without an error status, in-memory rate limiters. Candidates with `file:line`, never findings. JS/TS only.
+
+**fault-proxy.mjs** — a fake provider or model for drills on scratch. Per key and per path it can succeed, fail with any status and body (including "out of credits" inside a 200), rate-limit with `Retry-After`, hang, or be slow, using `first`, `after`, `every`, probability or time-window rules. Logs every request with the key used, and serves `/__stats`. Binds to 127.0.0.1. Prefer count rules (`first`, `after`) to time windows: windows count from when the proxy started, not from the first request.
+
+**load-probe.mjs** — N requests at concurrency C against a local URL (refuses anything else), with status counts and p50/p95/p99. The same request ×50 at concurrency 50 is the standard race and idempotency test.
+
+**component-census.mjs** — the static half of Phase 2.7g: every component with its usage count, families of components playing one role (with the canonical one and the lines of code in the others), near-copies by tag/class/attribute/prop overlap, raw native controls outside the shared directory, hard-coded style per file, unused and one-off components.
+
 ## ui-probe.js — the live one (injected, not run)
 
-Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: twelve computed-style
-checks — dead space, translucent status fills, non-tabular digits, un-enhanced native selects, table header
+Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: sixteen computed-style
+checks (the original twelve plus `fit()` for text fitting, `variants()` for distinct looks per control role, `brand()` for
+unbranded defaults and off-token values, and `qol()` for quality-of-life gaps). Configure it per app with
+`window.__AUDIT_CONFIG` (overlay selector, enhanced-select marker, floating layers, brand tokens). The original twelve — dead space, translucent status fills, non-tabular digits, un-enhanced native selects, table header
 parity/sortability/sentence case, horizontal overflow, missing hover/press, native `title=`, resting shadows, vibe
 tells, CLS/wrapping — plus `enumerate()`, whose DOM-order list of every interactive node **is** the sweep checklist.
 It scopes itself to the open drawer/modal if there is one, else the visible view.

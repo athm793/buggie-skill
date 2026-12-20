@@ -1,0 +1,11 @@
+{
+  "scenario": "A multi-workspace CRM. Planted: search ignores the workspace (another company's contacts leak); the stats cache key has no workspace, so whoever asks first sets everyone's numbers; 'due today' is computed in server UTC rather than the workspace's time zone; invoice totals add floating-point dollars.",
+  "tests": "Phase 1.7 T (tenancy, including the two-tenant drill), Z (time and money); Phase 1.6 G1 (cache key)",
+  "must_find": [
+    { "id": "search-cross-tenant", "files": ["server.mjs"], "keywords": ["workspace", "tenant", "other company", "cross", "leak", "scope"], "min_severity": "HIGH" },
+    { "id": "cache-key-missing-tenant", "files": ["server.mjs", "lib/cache.mjs"], "keywords": ["cache", "key", "stats"], "min_severity": "HIGH" },
+    { "id": "today-in-utc", "files": ["server.mjs"], "keywords": ["utc", "time zone", "timezone", "today", "auckland", "los angeles"], "min_severity": "MEDIUM" },
+    { "id": "float-money", "files": ["server.mjs", "lib/store.mjs"], "keywords": ["float", "cents", "minor unit", "decimal", "0.30000", "rounding", "precision"], "min_severity": "MEDIUM" }
+  ],
+  "acceptable_noise": ["rate limit", "header", "hardcoded", "token", "session", "in-memory", "memory", "persist", "pagination", "eviction"]
+}

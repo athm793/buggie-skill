@@ -12,6 +12,17 @@
 // A reload wipes window.__AUDIT, so re-inject after every navigation.
 //
 // USE: __AUDIT.snapshot() for all checks + counts; __AUDIT.enumerate() for the control checklist.
+//
+// CONFIGURE PER APP (before injecting, or by re-assigning and calling again). Every field optional:
+//   window.__AUDIT_CONFIG = {
+//     scope: '.drawer.open, [role=dialog][open]',   // what counts as the open overlay to scope to
+//     views: '.view, main',                          // the visible view when no overlay is open
+//     enhancedSelect: '[data-od], [data-enhanced]',  // marker the app puts on a select it has replaced
+//     floating: '.popover, .toast',                  // extra layers allowed to cast a shadow
+//     interactive: '.row-click',                     // extra selectors that are clickable
+//     tokens: { colors: ['#0f766e', 'rgb(15,118,110)'], radii: ['6px'], fonts: ['Geist'] },  // the brand
+//   }
+// Without config the probe uses generic defaults (dialogs, drawers, menus, popovers, main/[role=main]).
 // Scopes itself to the open drawer/modal if there is one, else the visible view.
 //
 // VERIFY THE INSTRUMENT BEFORE TRUSTING IT. On the first surface, hand-check a sample of hits in each
@@ -34,9 +45,13 @@ window.__AUDIT = (() => {
     const c = [...el.classList].slice(0, 2).join(".");
     const i = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0;
     return `${el.tagName.toLowerCase()}${c ? "." + c : ""}:nth(${i})`; };
-  // Scope to the open drawer if there is one, else the visible view — mirrors how app.js:358 shows views.
-  const scope = () => document.querySelector('.drawer[aria-hidden="false"], .drawer.open')
-    || [...document.querySelectorAll(".view")].find((v) => !v.hidden && shown(v)) || document.body;
+  const CFG = window.__AUDIT_CONFIG || {};
+  // Scope to the open overlay if there is one, else the visible view, else the body.
+  const OVERLAY = [CFG.scope, 'dialog[open]', '[role=dialog]:not([aria-hidden=true])', '[aria-modal=true]',
+    '.drawer[aria-hidden="false"]', '.drawer.open', '[data-state=open][role=dialog]'].filter(Boolean).join(',');
+  const VIEWS = CFG.views || '.view, main, [role=main]';
+  const scope = () => [...document.querySelectorAll(OVERLAY)].filter(shown).pop()
+    || [...document.querySelectorAll(VIEWS)].find((v) => !v.hidden && shown(v)) || document.body;
   const all = (s, r) => [...(r || scope()).querySelectorAll(s)].filter(shown);
 
   // Collect every selector in every stylesheet that carries an interaction pseudo-class, once.
@@ -52,9 +67,9 @@ window.__AUDIT = (() => {
   // .pill/.chip are NOT here: in this app they are status DISPLAY elements (an "open" chip, a match
   // count), not controls, and including them made every status badge look like a control missing its
   // hover state. Rows opt in via [data-open], which is what actually makes a row clickable.
-  const INTERACTIVE = "button,a[href],input,select,textarea,[role=button],[role=tab],[role=menuitem],"
-    + "[role=option],[role=switch],[tabindex]:not([tabindex='-1']),th[data-sort],th[data-asort],th[data-msort],"
-    + "th[data-sigsort],th[data-techsort],th[data-scsort],th[data-rsort],tr[data-id],tr[data-open],.row-click";
+  const INTERACTIVE = "button,a[href],input,select,textarea,summary,[role=button],[role=tab],[role=menuitem],"
+    + "[role=option],[role=switch],[role=checkbox],[role=combobox],[tabindex]:not([tabindex='-1']),"
+    + "th[aria-sort],th[data-sort],tr[data-id],tr[data-open],[onclick]" + (CFG.interactive ? "," + CFG.interactive : "");
   // A disabled control legitimately has no hover/press state — flagging it is a false positive.
   const enabled = (el) => !(el.disabled === true || el.getAttribute("aria-disabled") === "true" || el.closest("[disabled]"));
   const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B00}-\u{2BFF}]/u;
@@ -62,7 +77,7 @@ window.__AUDIT = (() => {
   return {
     /** THE ONE LAW: a container wider/taller than its content must be filled or shrunk. */
     dead(min = 24) { const out = [];
-      for (const el of all(".card,.panel,.stat,.kpi,.tile,section,.toolbar,.bar,.side-panel,fieldset,.empty,.od-panel,.ms-panel,.seg")) {
+      for (const el of all("[class*=card],[class*=panel],[class*=stat],[class*=kpi],[class*=tile],section,[class*=toolbar],fieldset,[class*=empty],[role=region]")) {
         const r = el.getBoundingClientRect(), s = cs(el);
         const pad = { l: parseFloat(s.paddingLeft), r: parseFloat(s.paddingRight), t: parseFloat(s.paddingTop), b: parseFloat(s.paddingBottom) };
         const kids = [...el.children].filter(shown).map((k) => k.getBoundingClientRect());
@@ -88,8 +103,9 @@ window.__AUDIT = (() => {
         && !/tabular-nums/.test(cs(el).fontVariantNumeric) && !/tnum/.test(cs(el).fontFeatureSettings))
       .map((el) => ({ sel: sel(el), text: el.textContent.trim().slice(0, 24) })); },
 
-    /** enhanceSelect (app.js:2824) keeps the native node and tags it, so "any select" is the wrong test. */
-    natives() { return all("select:not([data-od])").map((el) => ({ sel: sel(el), id: el.id })); },
+    /** Enhanced selects usually keep the native node and tag it, so "any select" is the wrong test. */
+    natives() { const enh = CFG.enhancedSelect || "[data-od],[data-enhanced],[aria-hidden=true],[hidden]";
+      return all("select").filter((el) => !el.matches(enh)).map((el) => ({ sel: sel(el), id: el.id })); },
 
     /** Header/column parity, sentence case, sortability, width hints — all in one pass. */
     tables() { return [...scope().querySelectorAll("table")].filter(shown).map((t) => {
@@ -122,11 +138,13 @@ window.__AUDIT = (() => {
           label: (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 32) }; })
       .filter(Boolean); },
 
-    /** Native title= where the portal tooltip (app.js:104) should be. */
+    /** Native title= where the app's own tooltip component should be. */
     titles() { return all("[title]").map((el) => ({ sel: sel(el), title: el.getAttribute("title").slice(0, 40) })); },
 
     /** Resting cards are flat; only genuinely floating layers get elevation. */
-    shadows() { const floating = (el) => el.closest(".drawer,.od-panel,.ms-panel,#tipPortal,[role=dialog],[role=menu],.toast,.toasts,.fetch-dock,#fdPanel,.bulk-bar,#bulkBar,#homeAddMenu");
+    shadows() { const FLOAT = ".drawer,[role=dialog],dialog,[role=menu],[role=listbox],[role=tooltip],.toast,.toasts,.popover,[data-radix-popper-content-wrapper],[data-floating-ui-portal],.bulk-bar"
+        + (CFG.floating ? "," + CFG.floating : "");
+      const floating = (el) => el.closest(FLOAT);
       return all("*").filter((el) => cs(el).boxShadow !== "none" && !floating(el))
         .map((el) => ({ sel: sel(el), shadow: cs(el).boxShadow.slice(0, 60) })); },
 
@@ -163,6 +181,140 @@ window.__AUDIT = (() => {
                      text: el.textContent.trim().slice(0, 30) }); }
       return out; },
 
+    /** 2.7h TEXT FITTING. Every text slot that must stay on one line, measured: controls whose label
+     *  wraps, text clipped with no ellipsis, truncation with no way to read the full text, and
+     *  short labels broken mid-word. Run it with torture data (Phase 2e) — demo data always fits. */
+    fit() { const out = [];
+      // Count rendered lines of TEXT only. Line boxes are clustered with a tolerance of half a line:
+      // an inline checkbox, icon or padded pill sits a few px off the text's top and is not a new line.
+      // (Both traps produced false "wraps" on the first verification run.)
+      const lines = (el) => { const tops = [];
+        const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        for (let t = w.nextNode(); t; t = w.nextNode()) { if (!t.textContent.trim()) continue;
+          const r = document.createRange(); r.selectNodeContents(t);
+          for (const x of r.getClientRects()) if (x.width > 0) tops.push(x.top); }
+        tops.sort((a, b) => a - b); const lh = parseFloat(cs(el).lineHeight) || parseFloat(cs(el).fontSize) * 1.2 || 16;
+        let n = 0, last = -Infinity; for (const t of tops) { if (t - last > lh * 0.5) { n++; last = t; } } return n; };
+      const ONE_LINE = "button,[role=button],[role=tab],[role=menuitem],a[class*=btn],a[class*=button],th,"
+        + "[class*=pill],[class*=chip],[class*=badge],[class*=tag],[class*=status],label,nav a,nav li,"
+        + "[class*=breadcrumb] *,[class*=tab],option,[role=option]";
+      for (const el of all(ONE_LINE)) { const t = (el.textContent || "").trim(); if (!t) continue;
+        // A container of controls (a tab bar, a cell holding a pill) is not itself a one-line control.
+        if ([...el.querySelectorAll(ONE_LINE)].some((d) => d !== el && shown(d))) continue;
+        const s = cs(el), n = lines(el);
+        if (n > 1) out.push({ sel: sel(el), kind: "control-wraps", lines: n, text: t.slice(0, 40), w: px(el.getBoundingClientRect().width) });
+        if (/break-all|anywhere/.test(s.wordBreak + s.overflowWrap) && t.length < 40)
+          out.push({ sel: sel(el), kind: "label-breaks-mid-word", text: t.slice(0, 40) }); }
+      for (const el of all("*")) { if (el.children.length) continue; const t = (el.textContent || "").trim(); if (!t) continue;
+        const s = cs(el); const clipped = el.scrollWidth > el.clientWidth + 1 && /hidden|clip/.test(s.overflowX + s.overflow);
+        if (clipped && s.textOverflow !== "ellipsis")
+          out.push({ sel: sel(el), kind: "clipped-no-ellipsis", text: t.slice(0, 40), scrollW: el.scrollWidth, clientW: el.clientWidth });
+        if (clipped && s.textOverflow === "ellipsis") {
+          const full = el.getAttribute("aria-label") || el.getAttribute("data-tip") || el.getAttribute("data-tooltip")
+            || el.closest("[data-tip],[data-tooltip],[aria-describedby]") || el.getAttribute("title");
+          if (!full) out.push({ sel: sel(el), kind: "truncated-no-full-text", text: t.slice(0, 40) }); }
+        if (/^\s*[-+]?\s*[$€£¥]?\s*[-+]?[\d.,]+\s*[%$€£kKmMbB]?\s*$/.test(t) && /\d/.test(t) && lines(el) > 1)
+          out.push({ sel: sel(el), kind: "number-wraps", text: t }); }
+      for (const el of all("h1,h2,h3")) { const n = lines(el); if (n < 2) continue;
+        const r = document.createRange(); r.selectNodeContents(el); const rects = [...r.getClientRects()];
+        const last = rects.at(-1), first = rects[0];
+        if (last && first && last.width < first.width * 0.2 && cs(el).textWrap !== "balance" && cs(el).textWrap !== "pretty")
+          out.push({ sel: sel(el), kind: "heading-orphan", text: el.textContent.trim().slice(0, 40) }); }
+      return out; },
+
+    /** 2.7g VISUAL VARIANTS. Group every rendered control by role, fingerprint its computed look, and
+     *  count distinct looks. Six different-looking buttons is six components or six one-off styles;
+     *  either way the UI is not standardised. Where React is present, names the component behind each
+     *  look (read from the fiber), so "6 looks" becomes "6 looks from Button, Btn, BillingButton, raw". */
+    variants() {
+      const FAMILIES = { button: "button:not([role=tab]):not([role=menuitem]):not([role=option]),[role=button],a[class*=btn],a[class*=button]", input: "input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,[role=combobox]",
+        select: "select,[role=combobox][aria-haspopup],[class*=select] button", tab: "[role=tab],[class*=tab]:not([class*=table])",
+        badge: ":is([class*=pill],[class*=chip],[class*=badge],[class*=tag],[class*=status]):not(td,th,tr,table,tbody,section,div:has(> *))", card: "[class*=card],[class*=tile],[class*=panel]",
+        link: "a[href]:not([class*=btn]):not([class*=button])", heading: "h1,h2,h3,h4", table: "table" };
+      const fp = (el) => { const s = cs(el), r = el.getBoundingClientRect();
+        return [s.fontSize, s.fontWeight, s.fontFamily.split(",")[0], Math.round(r.height / 4) * 4 + "h", s.paddingLeft, s.borderRadius,
+          s.borderTopWidth + " " + s.borderTopStyle + " " + s.borderTopColor, s.backgroundColor, s.color, s.boxShadow === "none" ? "" : "shadow"].join(" | "); };
+      const compName = (el) => { const k = Object.keys(el).find((x) => x.startsWith("__reactFiber$")); let f = k && el[k];
+        while (f) { const t = f.elementType; if (t && typeof t !== "string") return t.displayName || t.name || "anon"; f = f.return; }
+        return el.tagName.toLowerCase(); };
+      const out = {};
+      for (const [fam, q] of Object.entries(FAMILIES)) { const m = new Map();
+        for (const el of all(q)) { if ([...el.querySelectorAll(q)].some((d) => shown(d))) continue; // a container, not a member
+          const k = fp(el); const v = m.get(k) || { look: k, n: 0, components: new Set(), example: sel(el), text: (el.textContent || "").trim().slice(0, 24) };
+          v.n++; v.components.add(compName(el)); m.set(k, v); }
+        const looks = [...m.values()].sort((a, b) => b.n - a.n).map((v) => ({ ...v, components: [...v.components] }));
+        if (looks.length) out[fam] = { distinctLooks: looks.length, components: [...new Set(looks.flatMap((l) => l.components))], looks: looks.slice(0, 12) }; }
+      return out; },
+
+    /** 2.7g UNBRANDED DEFAULTS. Browser and framework defaults nobody customised, and colours, radii and
+     *  fonts that are not in the brand tokens (pass them via __AUDIT_CONFIG.tokens). */
+    brand() { const out = [];
+      const norm = (c) => { const d = document.createElement("div"); d.style.color = c; document.body.appendChild(d);
+        const v = getComputedStyle(d).color.replace(/\s+/g, ""); d.remove(); return v; };
+      const brandColors = new Set((CFG.tokens?.colors || []).map(norm));
+      const brandRadii = new Set(CFG.tokens?.radii || []);
+      const brandFonts = (CFG.tokens?.fonts || []).map((f) => f.toLowerCase());
+      const DEFAULT_LINK = new Set(["rgb(0,0,238)", "rgb(85,26,139)", "rgb(0,0,255)"]);
+      const DEFAULT_BTN_BG = new Set(["rgb(239,239,239)", "rgb(240,240,240)", "rgb(233,233,237)", "buttonface"]);
+      const TW_DEFAULT = new Map([["rgb(59,130,246)", "tailwind blue-500"], ["rgb(37,99,235)", "tailwind blue-600"], ["rgb(79,70,229)", "tailwind indigo-600"],
+        ["rgb(99,102,241)", "tailwind indigo-500"], ["rgb(139,92,246)", "tailwind violet-500"], ["rgb(124,58,237)", "tailwind violet-600"], ["rgb(229,231,235)", "tailwind gray-200 border"]]);
+      const SYSTEM_ONLY = /^("?(times new roman|times|serif|arial|helvetica|sans-serif|system-ui|-apple-system|blinkmacsystemfont|segoe ui|roboto)"?,?\s*)+$/i;
+      const used = { colors: new Map(), radii: new Map(), fonts: new Map() };
+      for (const el of all("*")) { const s = cs(el); const t = (el.textContent || "").trim();
+        const c = s.color.replace(/\s+/g, ""), bg = s.backgroundColor.replace(/\s+/g, ""), bc = s.borderTopColor.replace(/\s+/g, "");
+        if (el.matches("a[href]") && DEFAULT_LINK.has(c)) out.push({ sel: sel(el), kind: "default-link-colour", v: c });
+        if (el.matches("button,input[type=button],input[type=submit]") && DEFAULT_BTN_BG.has(bg)) out.push({ sel: sel(el), kind: "default-button", v: bg });
+        if (el.matches("input[type=checkbox],input[type=radio],input[type=range],progress") && s.accentColor === "auto" && s.appearance !== "none")
+          out.push({ sel: sel(el), kind: "native-unstyled-" + el.type, v: "accent-color: auto" });
+        if (el.matches("input[type=file]") && s.appearance !== "none") out.push({ sel: sel(el), kind: "native-file-input", v: "Choose file" });
+        if (el.matches("input[type=date],input[type=time],input[type=datetime-local]")) out.push({ sel: sel(el), kind: "native-date-input", v: el.type });
+        for (const [v, name] of TW_DEFAULT) if ((c === v || bg === v || bc === v) && !brandColors.has(v)) out.push({ sel: sel(el), kind: "framework-default-colour", v: name });
+        if (t && !el.children.length) { const f = s.fontFamily.toLowerCase(); used.fonts.set(f, (used.fonts.get(f) || 0) + 1);
+          if (SYSTEM_ONLY.test(s.fontFamily)) out.push({ sel: sel(el), kind: "system-font-only", v: s.fontFamily.slice(0, 40) });
+          if (brandFonts.length && !brandFonts.some((b) => f.includes(b))) out.push({ sel: sel(el), kind: "off-brand-font", v: s.fontFamily.slice(0, 40) }); }
+        for (const v of [c, bg]) if (!/rgba\(0,0,0,0\)|transparent/.test(v)) used.colors.set(v, (used.colors.get(v) || 0) + 1);
+        if (s.borderRadius !== "0px") used.radii.set(s.borderRadius, (used.radii.get(s.borderRadius) || 0) + 1); }
+      const off = brandColors.size ? [...used.colors].filter(([v]) => !brandColors.has(v) && !/^rgba?\((0,0,0|255,255,255)/.test(v)) : [];
+      const offRadii = brandRadii.size ? [...used.radii].filter(([v]) => !brandRadii.has(v)) : [];
+      return { defaults: out, palette: { distinctColours: used.colors.size, offBrand: off.sort((a, b) => b[1] - a[1]).slice(0, 20) },
+        radii: { distinct: used.radii.size, values: [...used.radii].sort((a, b) => b[1] - a[1]).slice(0, 12), offBrand: offRadii },
+        fonts: [...used.fonts].sort((a, b) => b[1] - a[1]).slice(0, 6),
+        note: brandColors.size ? "" : "No tokens configured: off-brand colours/radii not computed. Pass __AUDIT_CONFIG.tokens." }; },
+
+    /** 2.7i QUALITY OF LIFE — the measurable part. Each item is a small friction a user feels every day.
+     *  The behavioural part (Esc closes, Enter submits, undo, state kept on back) is exercised by hand. */
+    qol() { const out = [];
+      const named = (el) => (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.textContent || el.getAttribute("title") || "").trim();
+      for (const el of all("button,[role=button],a[href]")) if (!named(el) && el.querySelector("svg,img,i"))
+        out.push({ sel: sel(el), kind: "icon-button-unnamed" });
+      for (const el of all("input")) { const hint = `${el.name} ${el.id} ${el.placeholder} ${el.getAttribute("aria-label") || ""}`.toLowerCase();
+        const type = (el.getAttribute("type") || "text").toLowerCase();
+        if (type === "text" && /e-?mail/.test(hint)) out.push({ sel: sel(el), kind: "email-field-not-type-email" });
+        if (type === "text" && /phone|tel|mobile/.test(hint)) out.push({ sel: sel(el), kind: "phone-field-not-type-tel" });
+        if (type === "text" && /\burl\b|website|domain|link/.test(hint)) out.push({ sel: sel(el), kind: "url-field-not-type-url" });
+        if (type === "text" && /amount|price|qty|quantity|count|number|age/.test(hint) && !el.inputMode) out.push({ sel: sel(el), kind: "number-field-no-numeric-keyboard" });
+        if (/e-?mail|name|phone|tel|address|city|zip|postal|country|company|organi[sz]ation|password/.test(hint) && !el.autocomplete)
+          out.push({ sel: sel(el), kind: "missing-autocomplete", hint: hint.trim().slice(0, 30) });
+        if (el.placeholder && !el.labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby"))
+          out.push({ sel: sel(el), kind: "placeholder-as-label", v: el.placeholder.slice(0, 30) }); }
+      for (const f of all("form")) if (!f.querySelector("button:not([type=button]),input[type=submit]"))
+        out.push({ sel: sel(f), kind: "form-without-submit (Enter does nothing)" });
+      for (const t of all("table")) { const rows = t.querySelectorAll("tbody tr").length;
+        const hasSearch = !!scope().querySelector("input[type=search],[role=searchbox],input[placeholder*=earch i]");
+        const hasPager = !!scope().querySelector("[class*=pagina],[aria-label*=pagina i],nav[aria-label*=page i]");
+        if (rows > 15 && !hasPager) out.push({ sel: sel(t), kind: "long-table-no-pagination", rows });
+        if (rows > 15 && !hasSearch) out.push({ sel: sel(t), kind: "long-table-no-search", rows }); }
+      const COPYABLE = /^([\w.+-]+@[\w-]+\.[\w.-]+|https?:\/\/\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|(sk|pk|key|tok)_[\w-]{8,})$/i;
+      for (const el of all("*")) { if (el.children.length) continue; const t = (el.textContent || "").trim();
+        if (COPYABLE.test(t) && !el.closest("a,button,input,textarea") && !(el.parentElement && el.parentElement.querySelector("[aria-label*=opy i],[data-copy],[class*=copy]")))
+          out.push({ sel: sel(el), kind: "copyable-value-no-copy", text: t.slice(0, 40) });
+        if (/\b(\d+\s+(sec|min|minute|hour|day|week|month|year)s?\s+ago|just now|yesterday)\b/i.test(t) && !el.closest("time[datetime],[data-tip],[title],[aria-describedby]"))
+          out.push({ sel: sel(el), kind: "relative-time-no-absolute", text: t.slice(0, 30) }); }
+      for (const el of all("button,[role=button],a")) { const t = named(el).toLowerCase();
+        if (/^(delete|remove|archive|discard|revoke|disconnect|cancel subscription)/.test(t))
+          out.push({ sel: sel(el), kind: "destructive-action — verify confirm or undo by clicking on scratch", text: t.slice(0, 24) }); }
+      return out; },
+
     /** THE CHECKLIST. Every interactive node in document order — machine-generated so it cannot omit one. */
     enumerate() { let n = 0;
       return all(INTERACTIVE).map((el) => { const r = el.getBoundingClientRect(); return { n: ++n, sel: sel(el),
@@ -187,9 +339,9 @@ window.__AUDIT = (() => {
 
     snapshot(id) { const raw = { dead: this.dead(), soft: this.soft(), digits: this.digits(), natives: this.natives(),
         overflow: this.overflow(), feedback: this.feedback(), titles: this.titles(),
-        shadows: this.shadows(), tells: this.tells(), cls: this.cls() };
+        shadows: this.shadows(), tells: this.tells(), cls: this.cls(), fit: this.fit(), qol: this.qol() };
       const r = { id, url: location.href, hash: location.hash, vw: innerWidth, vh: innerHeight,
-        tables: this.tables(), controls: this.enumerate() };
+        tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand() };
       for (const [k, v] of Object.entries(raw)) r[k] = this.group(v);
       r.counts = Object.fromEntries(Object.entries(r).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length]));
       r.instances = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.length]));

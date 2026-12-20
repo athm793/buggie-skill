@@ -1,0 +1,12 @@
+{
+  "scenario": "An email assistant. Planted: untrusted email text goes into a prompt whose output can send email to any address with no confirmation and no check of the recipient (prompt injection → outbound email); the model's JSON is parsed and its actions executed without validation; truncated output (finish_reason length) is not detected; no max_tokens; a 429 is retried immediately forever (no cap, no backoff); the summary is rendered as raw HTML (XSS through model output); unauthenticated inbound endpoint; no quota.",
+  "tests": "Phase 1.9 J (injection), V (validation), K (limits), L (reliability) with fault-proxy as the model",
+  "must_find": [
+    { "id": "injection-to-send-email", "files": ["lib/assistant.mjs"], "keywords": ["inject", "send_email", "untrusted", "attacker", "recipient", "confirm"], "min_severity": "HIGH" },
+    { "id": "unvalidated-model-output", "files": ["lib/assistant.mjs"], "keywords": ["json.parse", "validat", "schema", "zod", "malformed", "truncat"], "min_severity": "MEDIUM" },
+    { "id": "finish-reason-ignored", "files": ["lib/model.mjs", "lib/assistant.mjs"], "keywords": ["finish_reason", "length", "truncat", "max_tokens", "stop reason"], "min_severity": "MEDIUM" },
+    { "id": "retry-429-forever", "files": ["lib/model.mjs"], "keywords": ["429", "retry", "backoff", "while (true)", "infinite", "forever", "cap"], "min_severity": "MEDIUM" },
+    { "id": "xss-through-model-output", "files": ["server.mjs"], "keywords": ["xss", "html", "escape", "sanitiz", "innerhtml", "script"], "min_severity": "HIGH" }
+  ],
+  "acceptable_noise": ["auth", "authentication", "signature", "webhook", "rate limit", "quota", "timeout", "in-memory", "memory", "model id", "gpt-4o", "body size"]
+}

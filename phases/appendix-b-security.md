@@ -1,0 +1,31 @@
+# Buggie — Appendix B: AI-generated-code security checklist
+
+Used by Phase 1b and Phase 2.8 (`security-engineer`) and by `sec-scan.mjs`.
+
+## Appendix B — AI-generated-code security checklist (the classes AI ships broken)
+
+Run in Phase 1b (code) and test live in Phase 2.8 where possible. The premise: **AI optimizes for "it works," not "it's safe"** — functional-but-insecure is the default output, so each class below is assumed **vulnerable until proven guarded**, not the reverse. Suppress a class only with evidence of a control, or via `baseline.json`.
+
+| # | Class | Sev if unguarded | Detect | Why AI ships it wrong |
+|---|---|---|---|---|
+| 1 | Exposed / misconfigured database | CRITICAL | Supabase RLS off or no policy per table; Firebase `allow read, write: if true`; Mongo/PG reachable with default creds; DB URL usable from client | AI scaffolds the DB open to "make it work," never revisits RLS |
+| 2 | Secrets in the client bundle / repo | CRITICAL | `NEXT_PUBLIC_*` holding a real key; API keys in client code; `.env` committed; keys in git history (`git log --all -- .env`) | AI puts keys where the code that uses them lives — often the client |
+| 3 | Unprotected API / serverless routes | CRITICAL | enumerate every route/handler; mutation or admin route with **no** session/authz guard | AI writes the handler, forgets the guard |
+| 4 | Client-side-only auth / authz | HIGH | "is admin / is owner" checked in React/JSX but not mirrored server-side | The visible gate looks done; the server still trusts the client |
+| 5 | Broken access control / IDOR | HIGH | object fetched by `id` from params with no ownership check | AI keys on the id, not on *whose* id |
+| 6 | Missing input validation & injection (incl. SSRF) | HIGH | unparameterized queries, unvalidated request body, a user-supplied URL fetched server-side | Validation is "extra"; AI skips it |
+| 7 | Insecure file uploads | HIGH | no type/size limit, stored publicly, path from user input (traversal) | Happy-path upload only |
+| 8 | No rate limiting / bot protection | HIGH | auth + expensive/AI endpoints with no throttle | Never added → credential-stuffing + cost blowups |
+| 9 | Missing security headers & cookie flags | MEDIUM–HIGH | no CSP/HSTS/X-Content-Type-Options; session cookie missing `HttpOnly`/`Secure`/`SameSite`; no CSRF token on state-changing routes | Defaults omit them; AI doesn't add them |
+| 10 | Verbose errors / debug surface in prod | MEDIUM | stack traces to client, `/debug` routes, source maps shipped, `console.log` of secrets/tokens | AI's debugging left in |
+| 11 | Over-permissive CORS | MEDIUM–HIGH | `Access-Control-Allow-Origin: *` on an authed API | Copy-pasted to "fix" a CORS error |
+| 12 | XSS | HIGH | `dangerouslySetInnerHTML`/`v-html`/`innerHTML` with unsanitized input | AI renders user content directly |
+| 13 | Dependency & supply-chain risk (incl. **hallucinated packages**) | HIGH | `npm/pip/cargo audit`; **verify every dependency actually exists and is the intended package** — AI invents plausible names that typosquatters register | AI cites packages that don't exist or aren't the real one |
+| 14 | Weak authn hardening | MEDIUM | no password policy, no email verification, no lockout, weak/no session expiry | Auth "works" on the happy path only |
+| 15 | PII / data-privacy gaps | MEDIUM–HIGH | sensitive data logged, stored unencrypted, no deletion path | Not modeled unless asked |
+| 16 | No security logging / monitoring | MEDIUM | auth/payment handlers with no audit log; no alerting | Can't detect a breach after the fact |
+| 17 | No backup / irreversible migration | MEDIUM | destructive migration with no down-path; no backup story | Ties to Phase 1.5b — data loss on next deploy |
+
+**Rule:** classes 1–3 are the ones that actually get vibe-coded apps breached (public database, leaked key, open endpoint). If you can only check three, check those, live, first.
+
+*Checklist synthesized from [astoj/vibe-security](https://github.com/astoj/vibe-security) (17 categories), [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (17 vuln classes + AI rules), and [finehq/vibe-coding-checklist](https://github.com/finehq/vibe-coding-checklist) (AI-specific considerations), mapped onto this skill's phases and severity rubric.*

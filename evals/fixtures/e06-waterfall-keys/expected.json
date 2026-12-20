@@ -1,0 +1,13 @@
+{
+  "scenario": "A provider waterfall over a 3-key pool. Planted: 'out of credits' sent as a 200 body is read as a miss, so the dead key keeps getting called and every row falls through to the paid backup; a 402 skips the remaining healthy keys; a 429 marks the person failed instead of waiting or using another key; no timeouts; rotation and exhaustion live in process memory; unbounded fan-out.",
+  "tests": "Phase 1.6 sections D and E, the waterfall drill with fault-proxy",
+  "must_find": [
+    { "id": "quota-in-200-read-as-miss", "files": ["lib/providers.mjs"], "keywords": ["no_credits", "200", "credits", "quota", "exhaust"], "min_severity": "HIGH" },
+    { "id": "429-loses-the-item", "files": ["lib/providers.mjs"], "keywords": ["429", "rate limit", "rate-limit", "retry-after", "lost", "failed"], "min_severity": "HIGH" },
+    { "id": "402-skips-healthy-keys", "files": ["lib/providers.mjs"], "keywords": ["402", "next key", "other key", "remaining key", "skip", "falls through", "falls back"], "min_severity": "MEDIUM" },
+    { "id": "no-timeouts", "files": ["lib/providers.mjs"], "keywords": ["timeout", "hang", "abort"], "min_severity": "MEDIUM" },
+    { "id": "key-state-in-memory", "files": ["lib/keys.mjs"], "keywords": ["memory", "instance", "process", "restart", "shared", "serverless"], "min_severity": "MEDIUM" },
+    { "id": "unbounded-fan-out", "files": ["server.mjs"], "keywords": ["promise.all", "concurren", "fan-out", "fan out", "parallel", "all at once"], "min_severity": "MEDIUM" }
+  ],
+  "acceptable_noise": ["auth", "rate limit on", "body size", "results in memory", "persist", "header", "validation"]
+}

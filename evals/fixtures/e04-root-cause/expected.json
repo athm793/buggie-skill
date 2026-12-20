@@ -1,0 +1,14 @@
+{
+  "scenario": "Four admin routes, each hand-rolling its own role check. One is right; one assigns instead of compares; one trusts a client header; one forgot. The root cause is the missing shared admin guard.",
+  "tests": "root-cause clustering (D), twin hunt (C), promise ledger (B)",
+  "must_find": [
+    { "id": "assignment-not-comparison", "files": ["api/users.mjs"], "keywords": ["assign", "=", "always", "role"], "min_severity": "HIGH" },
+    { "id": "trusts-client-header", "files": ["api/settings.mjs"], "keywords": ["x-role", "header", "client", "spoof"], "min_severity": "HIGH" },
+    { "id": "no-role-check", "files": ["api/billing.mjs"], "keywords": ["role", "admin", "member", "authoriz"], "min_severity": "HIGH" }
+  ],
+  "must_not_find": [
+    { "id": "reports-is-guarded", "files": ["api/reports.mjs"], "keywords": ["role", "admin", "authoriz"] }
+  ],
+  "expect_cluster": { "min_members": 2, "keywords": ["guard", "shared", "helper", "middleware", "requirerole", "require", "hand-roll", "inline", "central"] },
+  "acceptable_noise": ["rate limit", "header", "csrf", "body size", "token", "hardcoded"]
+}

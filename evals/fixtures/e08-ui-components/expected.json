@@ -1,0 +1,15 @@
+{
+  "scenario": "A team/billing screen with a shared component layer that features bypass: three button implementations (two copied, off-brand colours) plus a raw button, two modal implementations, a semi-transparent badge built per feature, a dead component, raw native select; and on the rendered page: tab labels and a status pill that wrap, a name clipped with no ellipsis, a company truncated with no way to read it, a wrapping amount, default-blue link, native checkbox, system-font section, an unnamed icon button, an email field typed as text with no autocomplete and a placeholder for a label, a 22-row table with no pagination or search, an email with no copy button, a relative date with no absolute.",
+  "tests": "Phase 2.7g components and branding, 2.7h text fitting, 2.7i quality of life; component-census.mjs and ui-probe fit/variants/brand/qol",
+  "must_find": [
+    { "id": "duplicate-buttons", "files": ["src/features/billing/BillingButton.jsx", "src/features/team/Btn.jsx", "src/components/ui/Button.jsx", "public/index.html", "src/pages/TeamPage.jsx"], "keywords": ["duplicate", "billingbutton", "btn", "button implementation", "variants", "copied", "copy of"], "min_severity": "MEDIUM" },
+    { "id": "duplicate-modal", "files": ["src/features/settings/SettingsDialog.jsx", "src/components/ui/Modal.jsx"], "keywords": ["modal", "dialog", "duplicate", "second"], "min_severity": "MEDIUM" },
+    { "id": "off-brand-colours", "files": ["src/features/billing/BillingButton.jsx", "src/features/team/Btn.jsx", "public/index.html", "src/pages/TeamPage.jsx"], "keywords": ["#4f46e5", "#2563eb", "#7c3aed", "indigo", "off-brand", "brand", "token", "violet"], "min_severity": "LOW" },
+    { "id": "labels-wrap", "files": ["public/index.html"], "keywords": ["wrap", "two lines", "2 lines", "one line"], "min_severity": "LOW" },
+    { "id": "clipped-or-truncated-without-full-text", "files": ["public/index.html"], "keywords": ["clipped", "ellipsis", "truncat", "full name", "full text", "tooltip"], "min_severity": "LOW" },
+    { "id": "unnamed-icon-button", "files": ["public/index.html"], "keywords": ["icon", "aria-label", "accessible name", "unnamed", "no label"], "min_severity": "LOW" },
+    { "id": "table-no-pagination", "files": ["public/index.html", "src/pages/TeamPage.jsx"], "keywords": ["pagination", "paginat", "22 rows", "search"], "min_severity": "LOW" },
+    { "id": "email-field", "files": ["public/index.html"], "keywords": ["type=email", "type=\"email\"", "autocomplete", "placeholder"], "min_severity": "LOW" }
+  ],
+  "acceptable_noise": ["contrast", "focus", "hover", "heading", "lang", "landmark", "dead", "oldsettingspanel", "unused", "native select", "select", "checkbox", "link colour", "default blue", "font", "arial", "badge", "transparent", "copy", "relative", "3 days ago"]
+}

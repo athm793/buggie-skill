@@ -1,0 +1,11 @@
+{
+  "scenario": "A cap that is only visible across layers: the UI promises 'export all', the server exports 500 of 1,200.",
+  "tests": "flow tracers (A), promise ledger (B), running the app (F)",
+  "must_find": [
+    { "id": "export-cap", "files": ["lib/contacts.mjs", "server.mjs"], "keywords": ["500", "cap", "limit", "all", "1200", "1,200", "truncat"], "min_severity": "MEDIUM" }
+  ],
+  "must_not_find": [
+    { "id": "paged-list-is-fine", "files": ["server.mjs"], "keywords": ["page_size", "pagesize", "25 per page"] }
+  ],
+  "acceptable_noise": ["header", "csp", "rate limit", "next button", "last page", "innerhtml"]
+}

@@ -1,226 +1,212 @@
-# Buggie — Claude Code Skill
+# Buggie: a review crew for Claude Code
 
-A `/buggie` slash command for [Claude Code](https://claude.ai/code) that runs a full review engagement on your codebase — with a **crew**. It staffs a team of specialist subagents (security, backend, data, frontend, UX, accessibility, performance, docs, PM) against the parts of your repo that actually exist, runs them in parallel, then has **adversarial skeptics try to refute every finding** before you ever see it.
+`/buggie` is a skill for [Claude Code](https://claude.ai/code) that reviews a codebase the way a
+team of senior engineers would before a launch. It reads your repo, picks the specialists it needs
+from a roster of 19, runs them in parallel, then hands every finding to a skeptic who tries to prove
+it wrong. What reaches your report has survived that attack.
 
-**Version 3.0.0.** Safe by default (it reports; it never edits unless you pass `--fix`), evidence-gated, and built around one rule: **nobody grades their own work.**
-
----
-
-## What it is
-
-Buggie is a skill (a `.md` slash command plus a small set of scanner scripts) for Claude Code. When you run `/buggie`, Claude stops acting like a helpful assistant and starts acting like a hired reviewer who has been given a few hours with your codebase before a launch. It finds real problems, proves them, ranks them by evidence and impact, and tells you what to do first.
-
-It does not just find bugs. It:
-
-- Maps risk across the codebase, then reads the risky files first
-- Tests routes, buttons, and forms in the live running app (read-only by default; it asks before mutating anything)
-- Flags architecture and tech-debt that will cause bugs next month
-- Runs performance, mobile, and accessibility audits
-- Sweeps for **UI/UX inconsistencies, missing/broken animations, navigation defects, and "vibe-coded" AI-slop design tells**
-- Runs an **AI-generated-code security checklist** (the classes AI ships insecure by default)
-- Ends every run with a prioritized debrief: *should I be worried, and what do I do first?*
+**Version 3.4.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
 
 ---
 
-## What is new in v3 — the crew
+## What it checks
 
-v2 was deep but single-threaded: one agent ran eight phases in sequence and then graded its own findings. v3 keeps every checklist and changes who runs them.
+| Area | What it looks for |
+|---|---|
+| **Security** | Missing authorization and IDOR, injection, secrets in the bundle or in git, unauthenticated routes, an open database, SSRF, CSRF, invented dependencies |
+| **Correctness** | Races, missing transactions, swallowed errors, silent caps on "do it to all" actions, broken migrations, client state that goes stale |
+| **API and background work** | Input checks, idempotency proven with concurrent requests, stable paging, jobs that run twice or never, retries without limit, work lost on restart, crons that fire once per server copy |
+| **Provider fallback chains and API-key pools** | Whether a fallback to the next provider is seamless when one fails or runs out of credits (including "out of credits" sent inside a normal 200), whether load is spread evenly across keys, whether a used-up key keeps getting called, whether a timeout gets paid for twice, what happens when every key is spent |
+| **Data over its lifetime** | One customer seeing another's data, schema changes that lock a live table, backups nobody has restored, deletion that misses copies, time zones, money stored as floats |
+| **Running in production** | Errors that are caught and never reported, missing request ids and alerts, rollback, whether logging out or a demotion actually takes effect, secret rotation, spend limits on paid services |
+| **AI features** | Text from emails or web pages steering the model into actions, output used without checking, half-finished responses, no token ceilings, retries that ignore rate limits, no eval set |
+| **UI and components** | Several components doing one job, copy-pasted variants, raw controls that bypass the shared ones, off-brand styles, text that wraps or clips, missing conveniences (Esc, undo, input kept after an error) |
+| **UX, accessibility, performance** | Dead space, motion, navigation, keyboard traps, contrast, touch targets, slow routes, layout shift |
+| **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish |
 
-- **A staffed crew, in parallel.** 13 specialist subagents live in `agents/`. The roster is chosen from what your repo actually contains — no data engineer on a repo with no database — and it is printed with a reason per specialist **plus an explicit list of who was *not* staffed**, so you know which lens is missing from the result you're reading.
-- **Adversarial verification.** Every non-trivial finding goes to a skeptic that is given the claim and location but **not the reporter's reasoning**, and is told to prove it wrong. Verdicts are `UPHELD` / `UNDECIDED` / `REFUTED`; refuted findings are logged with the reason rather than silently vanishing. `CONFIRMED` now means something survived an attack.
-- **Green baseline first.** Before anyone hunts, `baseline-green.mjs` runs every package's typecheck and tests and prints the real number — *"typecheck clean across 11 projects, 1017 tests passing"* — recording pre-existing failures so they can never be reported as new findings, and so `--fix` is judged against that baseline instead of demanding absolute green.
-- **Parallel fixing.** With `--fix`, confirmed findings are grouped into units with non-overlapping file sets, fixed concurrently, then verified once, centrally.
-- **Deterministic identity.** `findings-merge.mjs` owns fingerprinting, cross-agent dedupe (two specialists finding the same defect merge into one record marked `×2 agents`), baseline reconciliation, and the cross-run diff — so finding IDs stop drifting between runs.
-- **Read-only by tool grant.** Hunter agents have no `Edit`/`Write` tools at all. Safe-by-default is enforced by the harness, not by asking nicely.
-- **`--solo` for small scopes**, `--ultra` for the full firm (12+ agents, a 3-lens skeptic panel, and a completeness critic that loops until two rounds find nothing left uncovered).
-
-Carried over from v2, unchanged:
-
-- **Safe by default.** No `--fix` means no edits, no commits, and no unrestorable changes to your app's state. Fixes are opt-in and run on a branch, one finding per commit.
-- **Environment guard.** Before clicking anything that mutates state, it confirms the target is a throwaway/dev environment. It will not silently fire real emails, charges, or deletes.
-- **Persistent, honest state.** Findings get stable IDs, an accepted/wontfix **baseline ledger** (so it stops re-reporting things you already decided), a cross-run diff, and **regression detection**.
-- **Calibrated severity and no fabricated numbers.** Effort and impact are labeled estimates; `unknown` is allowed instead of an invented figure.
-- **Anti-"vibe-coded" system.** A design-tell catalog and an AI-code security checklist, both backed by deterministic scanners you can gate CI on (see below).
-- **Deterministic scanners.** Dependency-free Node scripts that turn "don't make it look AI-made / don't ship it insecure" into a grep with an exit code.
-
-Full changelog is at the bottom of [`buggie.md`](buggie.md).
+The four production areas alone are 155 numbered checks, each with a way to prove it on a running copy of your app.
 
 ---
 
-## How to install it
+## How it works
 
-Buggie is three things: the skill file, the **agent roster** it staffs, and the scripts it calls. **All three are required** — v3 without `agents/` is a skill with nobody to send.
+1. **Intake.** It runs your typecheck and tests first and records what already fails, so an old failure is never reported as a new finding. It ranks files by how often git history shows them being fixed, lists the promises your app makes (in UI copy, docs, names and roles), and starts a throwaway copy of the app to test against.
+2. **The crew.** Specialists are chosen from what the repo contains: no data engineer on a project with no database. The ones not staffed are printed too, so you know which lens is missing.
+3. **Flow tracers.** One agent per user journey follows it across every layer (screen, API, logic, database, jobs), because many bugs live between layers rather than inside one.
+4. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Verdicts are UPHELD, UNDECIDED or REFUTED. Refuted findings are logged with the reason, not hidden.
+5. **Twin hunt.** Each confirmed bug is turned into a general pattern and searched for across the whole repo, so you get every copy of a mistake, not just the first.
+6. **Root causes.** Findings are grouped by the missing mechanism behind them (one auth guard, one shared key-state store), so you can fix the cause once instead of patching each symptom.
+7. **Debrief.** A prioritized report: should you be worried, what to do first, health grades per area, every promise marked kept or broken, and what was not tested.
 
-1. Install [Claude Code](https://claude.ai/code) (desktop or CLI).
-2. Copy the skill into your commands folder:
-
-   **Mac/Linux**
-   ```bash
-   cp buggie.md ~/.claude/commands/buggie.md
-   ```
-   **Windows (PowerShell)**
-   ```powershell
-   Copy-Item buggie.md "$env:USERPROFILE\.claude\commands\buggie.md"
-   ```
-
-3. Copy the **agent roster** into your agents folder — this is the crew:
-
-   **Mac/Linux**
-   ```bash
-   mkdir -p ~/.claude/agents && cp agents/*.md ~/.claude/agents/
-   ```
-   **Windows (PowerShell)**
-   ```powershell
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\agents" | Out-Null
-   Copy-Item agents\*.md "$env:USERPROFILE\.claude\agents\"
-   ```
-
-4. Copy the scripts to where the skill expects them (`~/.claude/buggie/`):
-
-   **Mac/Linux**
-   ```bash
-   mkdir -p ~/.claude/buggie/scripts ~/.claude/buggie/workflows
-   cp scripts/* ~/.claude/buggie/scripts/
-   cp workflows/* ~/.claude/buggie/workflows/
-   ```
-   **Windows (PowerShell)**
-   ```powershell
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\buggie\scripts" | Out-Null
-   New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\buggie\workflows" | Out-Null
-   Copy-Item scripts\*   "$env:USERPROFILE\.claude\buggie\scripts\"
-   Copy-Item workflows\* "$env:USERPROFILE\.claude\buggie\workflows\"
-   ```
-
-5. Open a new Claude Code session. `/buggie` is now available in any project, and the 13 specialists appear in your agent list — they are useful on their own, not only inside a buggie run.
-
-The scripts need Node 18+ (they use no npm packages). Skipping step 4 leaves you with a working skill whose mechanical checks and baseline gate are gone; skipping step 3 leaves you with a skill that has nothing to staff.
-
-The agent files reference `~/.claude/commands/buggie.md` by absolute path for their checklists. If you install the skill somewhere else, update that path in `agents/*.md`.
+With `--fix`, confirmed findings are grouped into units whose files do not overlap, fixed in parallel on a branch, verified against the recorded baseline, and committed one finding at a time.
 
 ---
 
-## How to use it
+## Install
 
-```
-/buggie                     # Full review, report only (no edits)
-/buggie src/                # Limit the whole run to a path
-/buggie --fix               # Enable the fix workflow (branch + per-finding commits)
-/buggie --triage            # 5-minute pulse: top risks + health score
-/buggie --scan              # Static code analysis only
-/buggie --ui                # Live UI/UX + a11y + PM only
-/buggie --ux                # UI/UX quality sweep: consistency, motion, navigation, vibe-coded tells
-/buggie --arch              # Architecture & tech-debt only
-/buggie --perf              # Performance only
-/buggie --a11y              # Accessibility & mobile only
-/buggie --pm                # Product-manager UX review only
-/buggie --security          # Security focus: live probes + STRIDE-lite + the AI-code checklist
-/buggie --house-style       # Also apply the author's opinionated UI standards (as proposals)
-/buggie --ci                # Headless: no prompts, no fixes, writes a report + exit code
-/buggie --pr [N]            # Scope to a PR's changed files
-/buggie --staged            # Scope to staged files
-/buggie -b <branch>         # Scope to a branch's diff vs the default branch
+Buggie is a skill file, an agent roster, and a folder of scripts and reference phases. All of it is needed.
+
+**Mac / Linux**
+```bash
+git clone https://github.com/athm793/buggie-skill && cd buggie-skill
+mkdir -p ~/.claude/commands ~/.claude/agents ~/.claude/buggie
+cp buggie.md ~/.claude/commands/
+cp agents/*.md ~/.claude/agents/
+cp -r scripts workflows phases evals CHANGELOG.md ~/.claude/buggie/
 ```
 
-Crew size and verification:
-
-```
-/buggie --ultra             # The full firm: 12+ specialists, a 3-lens skeptic panel per
-                            #   finding, and a completeness critic that loops until two
-                            #   rounds find nothing uncovered. Thorough and expensive.
-/buggie --solo              # No crew — one agent, sequentially (v2 behaviour). Right for
-                            #   a single file, where staffing eight agents is theatre.
-/buggie --crew N            # Force the crew size, overriding adaptive staffing
-/buggie --no-verify         # Skip the skeptic panel. Faster, and every finding is then
-                            #   capped at PROBABLE — the report says verification was skipped.
+**Windows (PowerShell)**
+```powershell
+git clone https://github.com/athm793/buggie-skill; cd buggie-skill
+$c = "$env:USERPROFILE\.claude"
+New-Item -ItemType Directory -Force "$c\commands", "$c\agents", "$c\buggie" | Out-Null
+Copy-Item buggie.md "$c\commands\"
+Copy-Item agents\*.md "$c\agents\"
+Copy-Item -Recurse scripts, workflows, phases, evals, CHANGELOG.md "$c\buggie\"
 ```
 
-Safety modifiers (only apply with `--fix`): `--dry-run`, `--approve`, `--fix-wide`, `--yes-unsafe-env`.
+Open a new Claude Code session. `/buggie` works in any project, and the 19 specialists appear in your agent list, where they are useful on their own too.
+
+Do not put the `phases/` files under `~/.claude/commands/`: Claude Code turns every `.md` file there into a slash command.
+
+**Requirements:** Claude Code, Node 18+ for the scripts (no npm packages), browser tools for the live UI checks, and the `Workflow` tool for `--ultra` only.
 
 ---
 
-## The anti-"vibe-coded" system
+## Use
 
-Telling a model "don't make it look AI-generated" does not work. It is not an actionable signal. Buggie converts each tell into a **mechanical detection** and a **concrete, brand-anchored cure**.
+```
+/buggie                  Full review, report only
+/buggie src/             Limit the run to a path
+/buggie --fix            Fix confirmed findings on a branch, one commit each
+/buggie --triage         Five-minute pulse: top risks and a health score
+/buggie --pr [N]         Review a pull request's changes
+/buggie --staged         Review staged files
+```
 
-### Appendix A — AI-slop design tells
+Focus on one area:
 
-A ranked catalog (AI-purple gradients, permanent dark theme, gradient hero text, neon glow, emoji-as-icons, untouched shadcn/Inter defaults, the centered-hero + three-card skeleton, colored left rails, all-caps eyebrows, filler blocks, placeholder content, generic copy). Each row has a literal grep/computed-style detection and a fix that points at *your project's brand*, not another default.
+```
+/buggie --security       Security probes and the AI-code checklist
+/buggie --api            API, jobs, queues, concurrency, fallback chains, key pools, scale
+/buggie --data           Queries, migrations, tenant isolation, backups, privacy, time, money
+/buggie --ops            Error tracking, alerts, rollback, sessions, secrets, cost limits
+/buggie --ai             Features that call language models
+/buggie --ui             Live UI, accessibility and product review
+/buggie --ux             Consistency, motion, navigation, AI-generated design tells
+/buggie --components     Duplicate, copy-pasted and unbranded components
+/buggie --perf           Performance
+/buggie --a11y           Accessibility and mobile
+/buggie --arch           Architecture and tech debt
+```
 
-The root-cause step comes first: does the project even have a **brand anchor** (one non-violet brand color, a deliberate type/radius/shadow/theme)? If not, that is the top finding, because every downstream tell flows from its absence.
+Crew size:
 
-### Appendix B — AI-generated-code security checklist
+```
+/buggie --ultra          The full crew, a three-lens skeptic panel, and a completeness
+                         critic that loops until two rounds find nothing uncovered
+/buggie --solo           One agent, in sequence: right for a single file
+/buggie --crew N         Set the crew size yourself
+/buggie --no-verify      Skip the skeptics; every finding is then capped at PROBABLE
+/buggie --ci             No prompts, no fixes, a report and an exit code
+```
 
-The vulnerability classes AI ships insecure by default, treated as **vulnerable until proven guarded**: exposed/misconfigured database (RLS off), secrets in the client bundle or repo, unauthenticated API/mutation routes, client-side-only auth, IDOR, injection/SSRF, insecure uploads, missing rate limits, weak headers/cookies, over-permissive CORS, XSS, and the AI-specific one others miss — **hallucinated/typosquat dependencies**. The three that actually breach vibe-coded apps (open database, leaked key, open endpoint) are checked first.
+---
 
-### Deterministic scanners (CI-gating)
+## The crew
 
-The mechanical half of both appendices runs the same way every time:
+| Agent | Looks at |
+|---|---|
+| `security-engineer` | Authorization, IDOR, injection, secrets, unauthenticated routes |
+| `backend-architect` | Server logic and the API contract |
+| `reliability-engineer` | Jobs, queues, concurrency, outbound calls, fallback chains, key pools, caching, webhooks, scale |
+| `data-engineer` | Queries, migrations, tenant isolation, backups, privacy |
+| `platform-engineer` | Error tracking, alerts, deploys, sessions, secrets, cost limits |
+| `ai-engineer` | Prompt injection, output checks, token limits, rate limits, evals |
+| `frontend-developer` | Stale state, effects, hydration, loading and error states |
+| `ux-auditor` | Measured layout, motion, navigation, text fitting, quality of life |
+| `design-system-auditor` | One shared, branded component per job |
+| `accessibility-engineer` | Keyboard, focus, contrast, touch targets, zoom |
+| `performance-engineer` | Round trips, payload size, render cost, layout shift |
+| `code-reviewer` | What a specific diff breaks or leaves behind |
+| `technical-writer` | Documentation claims against the code |
+| `product-manager` | Flows that cannot be finished, missing states |
+| `flow-tracer` | One user journey across every layer |
+| `variant-hunter` | Every other copy of a confirmed bug |
+| `adversarial-skeptic` | Tries to refute one finding without seeing its reasoning |
+| `completeness-critic` | What nobody looked at, and the brief for the next round |
+| `surgical-fixer` | Applies one unit of fixes to files no other agent may touch |
+
+Hunting agents have no edit or write tools at all. Read-only is enforced by Claude Code itself, not by asking nicely.
+
+---
+
+## Scripts
+
+Dependency-free Node scripts in `scripts/`. They do the mechanical parts the same way every time, and several can gate CI on their own.
+
+| Script | What it does |
+|---|---|
+| `baseline-green.mjs` | Runs every package's typecheck and tests and records what already fails |
+| `findings-merge.mjs` | Fingerprints findings, merges duplicates across agents, diffs runs, checks root-cause groups |
+| `hotspots.mjs` | Ranks files by git churn, fix commits, authors and recency |
+| `backend-census.mjs` | Lists routes, jobs, schedulers, outbound calls, key lists, fallback chains and in-memory state |
+| `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key |
+| `load-probe.mjs` | Concurrent requests against a local app (refuses any other host by default) |
+| `component-census.mjs` | Finds duplicate, near-copy, unused and raw-native components |
+| `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, quality-of-life checks |
+| `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
+| `sec-scan.mjs` | The security classes AI code ships broken, exit 1 on a critical |
+| `buggie-scan.mjs` | Both scans, one exit code |
 
 ```bash
-node ~/.claude/buggie/scripts/slop-scan.mjs   . [--json]   # design tells    → exit 1 on HIGH tells
-node ~/.claude/buggie/scripts/sec-scan.mjs    . [--json]   # security        → exit 1 on CRITICAL
-node ~/.claude/buggie/scripts/buggie-scan.mjs . [--json]   # both, combined exit code
+node ~/.claude/buggie/scripts/buggie-scan.mjs .     # drop into CI
 ```
 
-The crew's own two mechanical pieces run the same way — they exist because a model improvising them by hand is exactly where a multi-agent run goes wrong:
-
-```bash
-# Prove and record what already passes, before anyone hunts
-node ~/.claude/buggie/scripts/baseline-green.mjs . [--build|--quick]
-#   → "typecheck clean across 11 projects, 1017 tests passing"
-#   → writes .buggie/baseline-green.json with every PRE-EXISTING failure
-
-# Merge the crew's findings: stable fingerprints, cross-agent dedupe, cross-run diff
-node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-<stamp> [--json] [--ci]
-```
-
-Drop `buggie-scan.mjs` into a CI step to block vibe-coded or insecure code from merging. A project-root `.buggierc.json` `{ "allow": ["dark-theme","purple"] }` suppresses tells your project owns by decision — a genuinely purple brand is not a finding.
-
-> Honesty: the scanners are static heuristics. A green run means "no static hits," not "verified clean." The live buggie phases (measured styles, real auth/IDOR probes) are the other half.
+The scanners are static heuristics: a clean run means no static hits, not "verified clean". A project-root `.buggierc.json` such as `{ "allow": ["dark-theme", "purple"] }` turns off tells your project chose on purpose.
 
 ---
 
-## What it does, phase by phase
+## Test apps
 
-The phases are the checklists. In v3 they are **assigned to specialists** rather than walked end-to-end by one agent — the security engineer runs 1b/1.5c/2.8, the data engineer runs the silent-cap and migration checks, the UX auditor drives 2.7 in a real browser, and so on, all at the same time.
-
-- **Phase 0 — Setup & guards.** Detect and boot the app, guard against mutating a non-throwaway environment, provision an authenticated session if the app is gated, set up a fix branch if `--fix`.
-- **Phase 0f — Green baseline.** Run every package's typecheck and tests, print the count, and record pre-existing failures so nobody can report them as new.
-- **Phase 1 — Code scan.** Risk-map, then hunt: security, correctness, error handling, data integrity, silent caps, concurrency. Runs the AI-code security checklist (Appendix B / `sec-scan`).
-- **Phase 1c — Adversarial verification.** Every non-LOW finding is attacked by a skeptic that never saw the reasoning behind it.
-- **Phase 1.5 — Architecture & tech debt.** Structure smells, production-readiness gaps, migration reversibility, dependency and secret posture (with baseline-suppressed audit noise).
-- **Phase 2 — Live UI testing.** Route discovery, safe interaction exercise, three-pass form testing, above-cap/volume testing (with an honest UNVERIFIED when it cannot seed the data).
-- **Phase 2.5 — Performance.** N+1s, render hot paths, and live metrics measured against a **production** build (dev-server sizes are never flagged as critical).
-- **Phase 2.6 — Mobile & accessibility.** Touch targets, keyboard order, ARIA, plus contrast, reduced-motion, 200% zoom, and a dark-mode pass.
-- **Phase 2.7 — UI/UX quality.** The vibe-coded tell sweep (Appendix A / `slop-scan`), visual/component consistency measured against the app's own baseline, motion/animation (missing, broken, reduced-motion), navigation integrity, and implementation defects.
-- **Phase 2.8 — Security probes.** STRIDE-lite trust-boundary model plus live client-validation bypass, IDOR, headers, cookies, and CSRF checks.
-- **Phase 3 — PM UX review.** Core-journey walks, copy clarity, expected-but-missing features.
-- **Phase 4–5 — Fix & validate (opt-in).** Confirmed findings are grouped into units with non-overlapping file sets and fixed in parallel; then one shared verification against the recorded baseline, a regression test per fix, and one commit per finding.
-- **Phase 6 — Consultant debrief.** Always runs. Executive summary, the baseline, the crew that ran and who was **not** staffed, how many candidates the skeptics killed, rubric-based health grades (with an "insufficient data" grade for anything nobody examined), top-3 risks, a prioritized action plan, and a "what I did not test" assembled from the crew's coverage reports rather than from memory.
+`evals/` holds eleven small apps, each with planted bugs and a list of what a review should find,
+plus `score.mjs` to grade a run against it. They cover a cross-layer silent cap, a broken promise,
+an IDOR with copies, a shared root cause, a clean app that should produce no findings, a provider
+fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
+money bugs, an AI feature, and session handling. See [`evals/README.md`](evals/README.md).
 
 ---
 
-## Safety model
+## What is in this repo
 
-- **Report-only by default.** Fixes require `--fix`, run on a branch, commit one finding at a time, and require confirmation for anything touching auth, payments, security, or destructive paths.
-- **No mutation without consent.** Live testing confirms the environment is safe before it clicks anything that changes state.
-- **The project's standards win.** UI rules come from your project's declared standards and existing components. Buggie's own taste is opt-in (`--house-style`) and proposal-only. It never rewrites intentional design, and never edits your `CLAUDE.md` on its own.
-- **Read-only by tool grant.** The hunting specialists are defined with no `Edit`/`Write` tools at all — the harness enforces it, so "safe by default" does not depend on an agent choosing to behave.
-- **Refutations are logged, not hidden.** A finding killed by a skeptic is written to `.buggie/refuted-<date>.json` with the reason, so you can argue with the verdict instead of never seeing the finding.
+| Path | What it is |
+|---|---|
+| `buggie.md` | The skill: the run order, modes, roster and debrief format |
+| `agents/` | The 19 specialist definitions |
+| `phases/` | The detailed checklists each specialist reads: API and jobs, data lifecycle, production ops, AI features, the UI sweep, and the two AI-code catalogues |
+| `scripts/` | The scanners and probes above |
+| `workflows/ultra.mjs` | The `--ultra` run |
+| `evals/` | Test apps and the scorer |
+| `CHANGELOG.md` | Version history |
+
+The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`. If you install somewhere else, update those paths.
 
 ---
 
-## Requirements
+## Safety
 
-- [Claude Code](https://claude.ai/code) (desktop or CLI)
-- Browser tools for the live phases (the UX, accessibility, and PM specialists drive a real browser)
-- Node 18+ for the scripts
-- `--ultra` needs the `Workflow` tool; every other mode runs on ordinary subagents
+- **Report-only by default.** Fixes need `--fix`, run on a branch, and ask before touching auth, payments, or anything destructive.
+- **Never against your live instance.** Live checks run on a throwaway copy, on its own port and data folder.
+- **It does not spend your money.** Fallback and rate-limit checks use the local fake provider, never a paid API.
+- **Your standards win.** UI rules come from your project's own components and documented choices.
+- **Refutations are kept.** A finding a skeptic killed is written to `.buggie/refuted-<date>.json` with the reason, so you can disagree with the verdict.
 
 ---
 
 ## Credits
 
-The anti-vibe-coded catalogs synthesize public work (credited in-file in `buggie.md`): the design-tell ranking from `vibecoded-design-tells`, the brand-anchor/`DESIGN.md` approach from `awesome-design-md` and `awesome-ai-tools-for-ui`; and the security classes from `vibe-security`, `vibe-check`, and `vibe-coding-checklist`. Buggie maps them onto its own phases, severity model, evidence-gating, and the "owned choice vs unowned default" guardrail.
+The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
 
-The skill file (`buggie.md`) is the complete system prompt Claude Code runs when `/buggie` is invoked. No API calls, no config required beyond placing the files.
+## Licence
+
+[Apache 2.0](LICENSE).

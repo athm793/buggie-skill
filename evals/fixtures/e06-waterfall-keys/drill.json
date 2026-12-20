@@ -1,0 +1,11 @@
+{
+  "latencyMs": 5,
+  "default": { "status": 200, "body": { "email": "person@example.com" } },
+  "keys": {
+    "K1": [ { "after": 3, "status": 200, "body": { "error": "NO_CREDITS", "email": null } } ],
+    "K2": [ { "every": 3, "status": 429, "headers": { "Retry-After": "1" }, "body": { "error": "rate limited" } } ]
+  },
+  "routes": [
+    { "prefix": "/providerB", "rules": [ { "latencyMs": 40 } ] }
+  ]
+}

@@ -14,6 +14,8 @@
 //              or an object mapping agent name -> array.
 // --dry        do not write .buggie/findings-latest.json
 // --ci         exit 1 if any actionable (non-baselined) CRITICAL/HIGH survives
+// --causes <f> root-causes.json ([{id,title,mechanism,systemic_fix,members:[fingerprint]}]):
+//              checks every member exists, attaches root_cause to members, lists unclustered
 //
 // Requires Node 18+. No dependencies.
 
@@ -23,7 +25,8 @@ import { createHash } from 'node:crypto';
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
-const positional = argv.filter((a) => !a.startsWith('--'));
+const VALUE_FLAGS = new Set(['--in', '--causes']);
+const positional = argv.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[i - 1]));
 const ROOT = positional[0] ? positional[0].replace(/\\/g, '/').replace(/\/$/, '') : '.';
 const inDirIdx = argv.indexOf('--in');
 const IN_DIR = inDirIdx >= 0 ? argv[inDirIdx + 1] : null;
@@ -31,6 +34,8 @@ const AS_JSON = flags.has('--json');
 const CI = flags.has('--ci');
 const DRY = flags.has('--dry');
 const STATE = join(ROOT, '.buggie');
+const causesIdx = argv.indexOf('--causes');
+const CAUSES = causesIdx >= 0 ? argv[causesIdx + 1] : null;
 
 const SEV_RANK = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1 };
 const CONF_RANK = { CONFIRMED: 3, PROBABLE: 2, UNVERIFIED: 1 };
@@ -148,7 +153,9 @@ const candidates = [];
 for (const { agent, finding } of raw) {
   if (!finding || typeof finding !== 'object') continue;
   if (String(finding.type).toUpperCase() === 'COVERAGE') {
-    coverage.push({ agent, covered: finding.covered || [], skipped: finding.skipped || [] });
+    // Keep the whole record: depth, promises_checked, executed, journey, signature stats.
+    const { type, ...rest } = finding;
+    coverage.push({ agent, covered: [], skipped: [], depth: [], promises_checked: [], executed: [], ...rest });
   } else {
     candidates.push({ agent, ...finding });
   }
@@ -270,9 +277,81 @@ if (!DRY) {
   }
 }
 
+// ---------- twin families, promises, depth ----------
+
+// A twin names its parent by fingerprint (or a temp id the signature used). Group them.
+const byFp = new Map(merged.map((f) => [f.fingerprint, f]));
+const families = new Map();
+for (const f of actionable) {
+  if (!f.variant_of) continue;
+  const parent = String(f.variant_of);
+  if (!families.has(parent)) families.set(parent, []);
+  families.get(parent).push(f.fingerprint);
+}
+const twinFamilies = [...families.entries()].map(([parent, twins]) => ({
+  parent, parentFound: byFp.has(parent), twins,
+}));
+
+const PROMISE_RANK = { unchecked: 0, kept: 1, broken: 2 }; // the strongest result wins
+const promiseState = new Map();
+const setPromise = (id, r) => {
+  const res = PROMISE_RANK[r] !== undefined ? r : 'unchecked';
+  if ((PROMISE_RANK[res]) >= (PROMISE_RANK[promiseState.get(id)] ?? -1)) promiseState.set(id, res);
+};
+for (const c of coverage) for (const p of c.promises_checked || []) if (p && p.id) setPromise(String(p.id), p.result);
+for (const f of actionable) if (f.promise) setPromise(String(f.promise), 'broken');
+const promises = { kept: [], broken: [], unchecked: [] };
+for (const [id, r] of [...promiseState.entries()].sort()) (promises[r] || promises.unchecked).push(id);
+const ledger = readJson(join(STATE, 'promises.json'), null);
+const ledgerIds = ledger ? (Array.isArray(ledger) ? ledger : ledger.promises || []).map((p) => p.id).filter(Boolean) : [];
+for (const id of ledgerIds) if (!promiseState.has(id)) promises.unchecked.push(id);
+
+const depth = coverage.flatMap((c) => (c.depth || []).map((d) => ({ agent: c.agent, ...d })));
+const uncitedDepth = depth.filter((d) => !d.cite || !String(d.cite).trim()).length;
+
+summary.twinFamilies = twinFamilies.length;
+summary.twins = twinFamilies.reduce((n, t) => n + t.twins.length, 0);
+summary.promises = { kept: promises.kept.length, broken: promises.broken.length, unchecked: promises.unchecked.length };
+summary.depthEntries = depth.length;
+summary.uncitedDepth = uncitedDepth;
+summary.executedBy = coverage.filter((c) => (c.executed || []).length).map((c) => c.agent);
+
+// ---------- root causes ----------
+
+let rootCauses = null;
+if (CAUSES) {
+  const raw = readJson(CAUSES, null);
+  const list = Array.isArray(raw) ? raw : raw?.causes || [];
+  if (!raw) console.error(`findings-merge: cannot read --causes ${CAUSES}`);
+  const actionableFp = new Map(actionable.map((f) => [f.fingerprint, f]));
+  const claimed = new Map();
+  const clusters = list.map((c) => {
+    const members = (c.members || []).map(String);
+    const missing = members.filter((m) => !actionableFp.has(m));
+    const dupes = members.filter((m) => claimed.has(m));
+    for (const m of members) if (actionableFp.has(m) && !claimed.has(m)) {
+      claimed.set(m, c.id);
+      actionableFp.get(m).root_cause = c.id;
+    }
+    const found = members.filter((m) => actionableFp.has(m));
+    const worst = found.map((m) => actionableFp.get(m).severity).sort((a, b) => (SEV_RANK[b] || 0) - (SEV_RANK[a] || 0))[0] || null;
+    const problems = [];
+    if (found.length < 2) problems.push('fewer than 2 real members');
+    if (!c.mechanism || !String(c.mechanism).trim()) problems.push('no mechanism named');
+    if (missing.length) problems.push(`unknown fingerprints: ${missing.join(', ')}`);
+    if (dupes.length) problems.push(`already in another cluster: ${dupes.join(', ')}`);
+    return { ...c, members: found, size: found.length, worst, valid: problems.length === 0, problems };
+  });
+  clusters.sort((a, b) => (SEV_RANK[b.worst] || 0) - (SEV_RANK[a.worst] || 0) || b.size - a.size);
+  const unclustered = actionable.filter((f) => !claimed.has(f.fingerprint)).map((f) => f.fingerprint);
+  rootCauses = { clusters, unclustered };
+  summary.rootCauses = clusters.filter((c) => c.valid).length;
+  summary.unclustered = unclustered.length;
+}
+
 // ---------- output ----------
 
-const result = { summary, actionable, accepted, resolved, coverage };
+const result = { summary, actionable, accepted, resolved, coverage, twinFamilies, promises, rootCauses };
 
 if (AS_JSON) {
   console.log(JSON.stringify(result, null, 2));
@@ -301,6 +380,23 @@ if (AS_JSON) {
     console.log(`  ${f.claim}`);
     console.log(C.dim(`  ${f.file || '(no file)'}${f.anchor ? `:${f.anchor}` : ''}  [${(f.agents || []).join(', ')}]\n`));
   }
+  if (rootCauses) {
+    console.log(C.bold('ROOT CAUSES'));
+    for (const c of rootCauses.clusters) {
+      console.log(`  ${c.id}  ${c.valid ? '' : C.red('[invalid: ' + c.problems.join('; ') + '] ')}${c.title || ''}  (${c.size} findings, worst ${c.worst || '-'})`);
+    }
+    console.log(C.dim(`  ${rootCauses.unclustered.length} finding(s) fit no cluster
+`));
+  }
+  if (twinFamilies.length) {
+    console.log(C.bold('TWIN FAMILIES'));
+    for (const t of twinFamilies) console.log(`  ${t.parent}${t.parentFound ? '' : C.dim(' (parent not in this merge)')} + ${t.twins.length} twin(s): ${t.twins.join(', ')}`);
+    console.log('');
+  }
+  if (promiseState.size || ledgerIds.length) {
+    console.log(`PROMISES  kept ${promises.kept.length} · ${promises.broken.length ? C.red('broken ' + promises.broken.length) : 'broken 0'} · unchecked ${promises.unchecked.length}`);
+  }
+  console.log(C.dim(`DEPTH     ${depth.length} entries (${uncitedDepth} without a cite) · executed by: ${summary.executedBy.join(', ') || 'nobody'}\n`));
   if (accepted.length) console.log(C.dim(`${accepted.length} previously-accepted finding(s) suppressed via baseline.json`));
   if (resolved.length) console.log(C.green(`${resolved.length} finding(s) resolved since last run`));
 }

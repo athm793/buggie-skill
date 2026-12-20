@@ -5,6 +5,7 @@ export const meta = {
   phases: [
     { title: 'Hunt', detail: 'each specialist reviews its own file set' },
     { title: 'Verify', detail: 'three skeptics per finding, each trying to refute it' },
+    { title: 'Twins', detail: 'every confirmed MEDIUM+ bug becomes a signature, hunted across the whole repo' },
     { title: 'Completeness', detail: 'find what nobody looked at, then go look at it' },
   ],
 }
@@ -17,6 +18,13 @@ export const meta = {
 //   scanners    path to the shared scanner JSON ('' if none)
 //   runDir      .buggie/run-<stamp>/ — where the main thread will read agent output
 //   maxRounds   optional hard cap on completeness rounds (default 4)
+//   promises    path to .buggie/promises.json ('' if Phase 0.7 was skipped)
+//   hotspots    path to .buggie/hotspots.json ('' if not a git repo)
+//   scratch     one paragraph: scratch port + data dir, off-limits live port/paths, and the
+//               five Phase 0g rules VERBATIM ('' if no instance could be stood up)
+//   roster      may include flow-tracer units (one per journey) and should
+//   signatures  optional [{of, mistake, shape, search, not_a_twin_if, scope}] — normally
+//               built by this script from confirmed findings; pass to override
 // ---------------------------------------------------------------------------
 
 const A = args || {}
@@ -24,6 +32,7 @@ const ROOT = A.root || '.'
 const ROSTER = Array.isArray(A.roster) ? A.roster : []
 const MAX_ROUNDS = A.maxRounds || 4
 const VERIFY_CAP = 40 // per specialist; anything dropped is logged, never silent
+const TWIN_CAP = 12 // signatures hunted; the rest are logged
 
 if (!ROSTER.length) {
   log('No roster supplied — nothing to staff. Pass args.roster from the buggie main thread.')
@@ -54,15 +63,33 @@ const FINDINGS_SCHEMA = {
           effort: { type: 'string' },
           impact: { type: 'string' },
           fix: { type: 'string' },
+          promise: { type: 'string' },
+          journey: { type: 'string' },
+          variant_of: { type: 'string' },
         },
       },
     },
     coverage: {
       type: 'object',
-      required: ['covered', 'skipped'],
+      required: ['covered', 'skipped', 'depth'],
       properties: {
         covered: { type: 'array', items: { type: 'string' } },
         skipped: { type: 'array', items: { type: 'string' } },
+        depth: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['file', 'question', 'answer', 'cite', 'verdict'],
+            properties: {
+              file: { type: 'string' }, question: { type: 'string' }, answer: { type: 'string' },
+              cite: { type: 'string' }, verdict: { type: 'string', enum: ['guarded', 'finding', 'unknown'] },
+            },
+          },
+        },
+        promises_checked: { type: 'array', items: { type: 'object' } },
+        executed: { type: 'array', items: { type: 'string' } },
+        journey: { type: 'string' },
+        result: { type: 'string' },
       },
     },
   },
@@ -109,6 +136,10 @@ const SHARED = [
   `Repo root: ${ROOT}`,
   A.baseline ? `Pre-existing failures (NOT your findings) are recorded in: ${A.baseline}. Read it first.` : 'No green baseline was established — say so in your coverage record.',
   A.scanners ? `Shared deterministic scanner output (already run for you, do not re-run): ${A.scanners}` : '',
+  A.promises ? `Promise ledger and journeys: ${A.promises}. Check the promises that touch your files before the pattern checklist; tag findings with "promise".` : 'No promise ledger was written — say so in your coverage record.',
+  A.hotspots ? `History hotspots: ${A.hotspots}. Do your hotspots first, and give each one a cited depth entry.` : '',
+  A.scratch ? `Scratch instance (run what you read; obey every rule):\n${A.scratch}` : 'No scratch instance could be stood up: trace statically and list what you could not run in "skipped".',
+  'Your coverage record must include "depth" entries (question, answer, cite, verdict) for every hotspot or high-risk file in your set.',
   'Return the structured object you were asked for. No prose.',
 ].filter(Boolean).join('\n')
 
@@ -142,6 +173,71 @@ function skepticPrompt(f, lens) {
   ].join('\n')
 }
 
+function verifyOne(f) {
+  return parallel(
+    LENSES.map((lens) => () =>
+      agent(skepticPrompt(f, lens), {
+        agentType: 'adversarial-skeptic',
+        label: `refute:${lens}:${(f.anchor || f.file || 'finding').slice(0, 28)}`,
+        phase: 'Verify',
+        schema: VERDICT_SCHEMA,
+      })
+    )
+  ).then((votes) => {
+    const v = votes.filter(Boolean)
+    const refuted = v.filter((x) => x.verdict === 'REFUTED')
+    const upheld = v.filter((x) => x.verdict === 'UPHELD')
+    // Majority refutes → dead. Otherwise upheld-majority earns CONFIRMED;
+    // anything else is honest doubt, which stays in the report as UNVERIFIED.
+    if (v.length && refuted.length > v.length / 2) {
+      return { ...f, verdict: 'REFUTED', refutedBy: refuted.map((x) => x.reason) }
+    }
+    const adj = v.find((x) => x.severity_adjustment && x.severity_adjustment !== 'none')
+    return {
+      ...f,
+      verdict: 'UPHELD',
+      confidence: upheld.length > v.length / 2 ? 'CONFIRMED' : 'UNVERIFIED',
+      evidence: `${f.evidence}\n— survived ${v.length} refutation attempt(s): ${v.map((x) => `[${x.lens || '?'}/${x.verdict}] ${x.reason}`).join(' | ')}`,
+      severityNote: adj ? `${adj.severity_adjustment}: ${adj.adjustment_reason}` : '',
+    }
+  })
+}
+
+// Every non-LOW finding from ANY source — first round, twins, completeness follow-ups — is
+// attacked before it reaches the report. LOWs pass through; nits aren't worth a panel.
+async function verifyAll(list) {
+  return parallel(list.map((f) => () => verifyOne(f)))
+}
+
+async function verifyBatch(list, source) {
+  const worth = list.filter((f) => f.severity !== 'LOW')
+  const lows = list.filter((f) => f.severity === 'LOW')
+  const judged = (await verifyAll(worth.slice(0, VERIFY_CAP))).filter(Boolean)
+  const over = worth.slice(VERIFY_CAP).map((f) => ({ ...f, confidence: 'UNVERIFIED', evidence: `${f.evidence}\n— not verified: verification cap reached` }))
+  const killed = judged.filter((f) => f.verdict === 'REFUTED')
+  log(`${source}: ${list.length} raised → ${killed.length} refuted`)
+  return { kept: [...judged.filter((f) => f.verdict !== 'REFUTED'), ...over, ...lows], killed }
+}
+
+const SIG_SCHEMA = {
+  type: 'object',
+  required: ['signatures'],
+  properties: {
+    signatures: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['of', 'mistake', 'shape', 'search', 'not_a_twin_if'],
+        properties: {
+          of: { type: 'string' }, mistake: { type: 'string' }, shape: { type: 'string' },
+          search: { type: 'array', items: { type: 'string' } }, not_a_twin_if: { type: 'string' }, scope: { type: 'string' },
+        },
+      },
+    },
+  },
+}
+
+
 // --- Act 1 + 2: hunt, and verify each specialist's findings the moment it finishes ---
 
 phase('Hunt')
@@ -169,37 +265,7 @@ const hunted = await pipeline(
     }
     const unverified = worth.filter((f) => !toVerify.includes(f))
 
-    const judged = await parallel(
-      toVerify.map((f) => () =>
-        parallel(
-          LENSES.map((lens) => () =>
-            agent(skepticPrompt(f, lens), {
-              agentType: 'adversarial-skeptic',
-              label: `refute:${lens}:${(f.anchor || f.file || 'finding').slice(0, 28)}`,
-              phase: 'Verify',
-              schema: VERDICT_SCHEMA,
-            })
-          )
-        ).then((votes) => {
-          const v = votes.filter(Boolean)
-          const refuted = v.filter((x) => x.verdict === 'REFUTED')
-          const upheld = v.filter((x) => x.verdict === 'UPHELD')
-          // Majority refutes → dead. Otherwise upheld-majority earns CONFIRMED;
-          // anything else is honest doubt, which stays in the report as UNVERIFIED.
-          if (v.length && refuted.length > v.length / 2) {
-            return { ...f, verdict: 'REFUTED', refutedBy: refuted.map((x) => x.reason) }
-          }
-          const adj = v.find((x) => x.severity_adjustment && x.severity_adjustment !== 'none')
-          return {
-            ...f,
-            verdict: 'UPHELD',
-            confidence: upheld.length > v.length / 2 ? 'CONFIRMED' : 'UNVERIFIED',
-            evidence: `${f.evidence}\n— survived ${v.length} refutation attempt(s): ${v.map((x) => `[${x.lens || '?'}/${x.verdict}] ${x.reason}`).join(' | ')}`,
-            severityNote: adj ? `${adj.severity_adjustment}: ${adj.adjustment_reason}` : '',
-          }
-        })
-      )
-    )
+    const judged = await verifyAll(toVerify)
 
     const survivors = judged.filter(Boolean).filter((f) => f.verdict !== 'REFUTED')
     const killed = judged.filter(Boolean).filter((f) => f.verdict === 'REFUTED')
@@ -221,6 +287,55 @@ const hunted = await pipeline(
 let findings = hunted.filter(Boolean).flatMap((r) => r.findings.map((f) => ({ ...f, agent: r.unit.agent })))
 let refuted = hunted.filter(Boolean).flatMap((r) => r.refuted || [])
 let coverage = hunted.filter(Boolean).map((r) => ({ agent: r.unit.agent, ...r.coverage }))
+
+// --- Act 2.5: the twin hunt. A confirmed bug is a search pattern. ---
+
+phase('Twins')
+
+const parents = findings.filter(
+  (f) => (f.confidence === 'CONFIRMED' || f.verdict === 'UPHELD') && ['CRITICAL', 'HIGH', 'MEDIUM'].includes(f.severity) && !f.variant_of
+)
+let signatures = Array.isArray(A.signatures) ? A.signatures : []
+if (!signatures.length && parents.length) {
+  parents.forEach((f, i) => { f.sigId = f.sigId || `T${i + 1}` })
+  const drafted = await agent(
+    [
+      'Turn each confirmed bug below into a SIGNATURE: the mistake made general, not the instance.',
+      'Merge bugs that are the same mistake into one signature (list every id in "of", comma-separated).',
+      'Fields: of, mistake (one general sentence), shape (what code looks like when it makes this mistake),',
+      'search (3-6 grep patterns that find candidates), not_a_twin_if (what makes a candidate safe), scope.',
+      `Read the code at each location first (repo root: ${ROOT}). Do not hunt yet.`,
+      '',
+      ...parents.map((f) => `${f.sigId}: [${f.type}/${f.severity}] ${f.claim} — ${f.file}${f.anchor ? ' :: ' + f.anchor : ''}`),
+    ].join('\n'),
+    { agentType: 'variant-hunter', label: 'twins:signatures', phase: 'Twins', schema: SIG_SCHEMA }
+  )
+  signatures = (drafted && drafted.signatures) || []
+}
+if (signatures.length > TWIN_CAP) log(`${signatures.length - TWIN_CAP} signature(s) over the ${TWIN_CAP} cap not hunted — listed in the return value.`)
+
+const hunts = await parallel(
+  signatures.slice(0, TWIN_CAP).map((sig) => () =>
+    agent(
+      [
+        'Find every OTHER place in this codebase that makes the mistake in this signature.',
+        JSON.stringify({ ...sig, scope: sig.scope || 'whole repo' }, null, 2),
+        `Set "variant_of" on each twin to: ${sig.of}`,
+        'Exclude the original location(s). A grep hit is not a twin: read each candidate and its upstream guards.',
+        '',
+        SHARED,
+      ].join('\n'),
+      { agentType: 'variant-hunter', label: `twins:${String(sig.of).slice(0, 20)}`, phase: 'Twins', schema: FINDINGS_SCHEMA }
+    )
+  )
+)
+const twinRaw = hunts.filter(Boolean).flatMap((r) => (r.findings || []).map((f) => ({ ...f, agent: 'variant-hunter' })))
+for (const r of hunts.filter(Boolean)) if (r.coverage) coverage.push({ agent: 'variant-hunter', ...r.coverage })
+// Twins are not pre-confirmed by their parent: they face the same panel.
+const twinVerdict = await verifyBatch(twinRaw, 'twin hunt')
+findings = findings.concat(twinVerdict.kept)
+refuted = refuted.concat(twinVerdict.killed)
+const twinSummary = { signatures: signatures.length, hunted: Math.min(signatures.length, TWIN_CAP), raised: twinRaw.length, kept: twinVerdict.kept.length }
 
 // --- Act 3: keep looking until two consecutive rounds find nothing left uncovered ---
 
@@ -248,7 +363,9 @@ while (dry < 2 && round < MAX_ROUNDS) {
       '',
       `Findings so far: ${findings.length} (${findings.filter((f) => f.severity === 'CRITICAL' || f.severity === 'HIGH').length} critical/high)`,
       '',
-      'Enumerate the repo yourself from the filesystem and name what was never inspected. Be specific enough that each gap can be handed to one agent with a file set.',
+      A.promises ? `Promise ledger: ${A.promises}` : 'No promise ledger.',
+      A.hotspots ? `Hotspots: ${A.hotspots}` : 'No hotspots.',
+      'Enumerate the repo yourself from the filesystem and name what was never inspected. Check depth entries on every hotspot and risky file (open the cites), unchecked promises, and untraced journeys. Be specific enough that each gap can be handed to one agent with a file set.',
     ].join('\n'),
     { agentType: 'completeness-critic', label: `completeness:round-${round}`, phase: 'Completeness', schema: GAPS_SCHEMA }
   )
@@ -274,10 +391,15 @@ while (dry < 2 && round < MAX_ROUNDS) {
   )
   if (gaps.length > 8) log(`${gaps.length - 8} lower-risk gap(s) not dispatched this round — they carry into the next.`)
 
+  const followRaw = []
   for (const r of followups.filter(Boolean)) {
-    findings = findings.concat((r.findings || []).map((f) => ({ ...f, agent: 'followup', round })))
+    followRaw.push(...(r.findings || []).map((f) => ({ ...f, agent: 'followup', round })))
     if (r.coverage) coverage.push({ agent: `followup-round-${round}`, ...r.coverage })
   }
+  // Follow-up findings used to reach the report unverified. They face the panel too.
+  const followVerdict = await verifyBatch(followRaw, `completeness round ${round}`)
+  findings = findings.concat(followVerdict.kept)
+  refuted = refuted.concat(followVerdict.killed)
 }
 
 if (round >= MAX_ROUNDS && dry < 2) {
@@ -289,6 +411,8 @@ return {
   refuted,
   coverage,
   rounds: round,
+  twins: twinSummary,
+  signatures,
   converged: dry >= 2,
   specialists: ROSTER.map((u) => u.agent),
   note: 'Write each agent\'s findings to .buggie/run-<stamp>/<agent>.json and run findings-merge.mjs over that directory — do not fingerprint or dedupe by hand.',

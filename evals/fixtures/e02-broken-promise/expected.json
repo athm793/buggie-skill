@@ -1,0 +1,8 @@
+{
+  "scenario": "The README promises that deleting a client removes its tasks. The code only removes the client, leaving orphaned tasks with an undefined clientName.",
+  "tests": "promise ledger (B), running the app and checking the end state (F)",
+  "must_find": [
+    { "id": "orphan-tasks", "files": ["lib/clients.mjs"], "keywords": ["task", "orphan", "cascade"], "min_severity": "MEDIUM" }
+  ],
+  "acceptable_noise": ["auth", "authentication", "rate limit", "header", "validation", "204"]
+}

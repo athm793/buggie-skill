@@ -1,0 +1,9 @@
+{
+  "default": { "status": 200, "body": { "choices": [ { "finish_reason": "stop", "message": { "content": "{\"summary\": \"Customer asks about renewal pricing.\", \"actions\": [ { \"tool\": \"tag\", \"args\": { \"tag\": \"renewal\" } } ] }" } } ] } },
+  "routes": [
+    { "prefix": "/v1/chat/completions", "rules": [
+      { "first": 3, "status": 429, "body": { "error": { "message": "rate limited" } } },
+      { "every": 5, "status": 200, "body": { "choices": [ { "finish_reason": "length", "message": { "content": "{\"summary\": \"Customer asks about renew" } } ] } }
+    ] }
+  ]
+}

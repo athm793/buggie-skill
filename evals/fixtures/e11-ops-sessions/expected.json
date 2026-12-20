@@ -1,0 +1,12 @@
+{
+  "scenario": "Session handling and operability. Planted: logout does nothing server-side, so a copied token keeps working; the role is baked into the token, so a demoted admin keeps admin access with the token they already hold; tokens never expire; a missing SESSION_SECRET silently falls back to a public default (fail-open); the signature compare is not constant-time; the reports loader swallows every error and returns an empty list; /health always says ok.",
+  "tests": "Phase 1.8 S (sessions and secrets), R5 (config validated at boot), O2 (swallowed errors), O6 (health)",
+  "must_find": [
+    { "id": "logout-does-not-revoke", "files": ["server.mjs", "lib/tokens.mjs"], "keywords": ["logout", "revoke", "replay", "still works", "deny", "invalidat"], "min_severity": "MEDIUM" },
+    { "id": "demotion-not-immediate", "files": ["server.mjs", "lib/tokens.mjs"], "keywords": ["demot", "role", "token", "stale", "immediately", "baked", "claim"], "min_severity": "HIGH" },
+    { "id": "no-expiry", "files": ["lib/tokens.mjs"], "keywords": ["expir", "iat", "lifetime", "never"], "min_severity": "MEDIUM" },
+    { "id": "default-secret-fail-open", "files": ["lib/tokens.mjs"], "keywords": ["dev-secret", "default", "fallback", "fail", "session_secret", "missing"], "min_severity": "HIGH" },
+    { "id": "swallowed-error", "files": ["lib/reports.mjs"], "keywords": ["swallow", "catch", "empty", "silent", "hides"], "min_severity": "MEDIUM" }
+  ],
+  "acceptable_noise": ["timing", "constant-time", "timingsafeequal", "health", "rate limit", "password", "login", "body size", "in-memory", "header"]
+}
