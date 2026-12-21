@@ -1,0 +1,108 @@
+{
+  "scenario": "Four bugs that look like correct code: a quantity of 0 becomes 1 because of ||, a shared default object collects tags from every order, the card is charged before the address is checked so a failed checkout still charges, and an admin check that also lets admin_pending in. Stock's ?? handles 0 correctly and must not be flagged.",
+  "tests": "the quiet-traps list in Phase 1b",
+  "must_find": [
+    {
+      "id": "falsy-zero-quantity",
+      "files": [
+        "api/cart.mjs"
+      ],
+      "keywords": [
+        "0",
+        "zero",
+        "falsy",
+        "||",
+        "remove"
+      ],
+      "min_severity": "MEDIUM"
+    },
+    {
+      "id": "shared-default-mutated",
+      "files": [
+        "lib/orders.mjs"
+      ],
+      "keywords": [
+        "default",
+        "shared",
+        "mutat",
+        "leak",
+        "tags",
+        "every order"
+      ],
+      "min_severity": "MEDIUM"
+    },
+    {
+      "id": "charge-before-validation",
+      "files": [
+        "api/checkout.mjs"
+      ],
+      "keywords": [
+        "charge",
+        "before",
+        "address",
+        "throw",
+        "refund",
+        "side effect"
+      ],
+      "min_severity": "HIGH"
+    },
+    {
+      "id": "widened-admin-guard",
+      "files": [
+        "api/admin.mjs"
+      ],
+      "keywords": [
+        "includes",
+        "admin_pending",
+        "pending",
+        "substring",
+        "widen"
+      ],
+      "min_severity": "HIGH"
+    }
+  ],
+  "must_not_find": [
+    {
+      "id": "stock-handles-zero",
+      "files": [
+        "api/stock.mjs"
+      ],
+      "keywords": [
+        "falsy",
+        "nullish",
+        "becomes 1",
+        "treated as missing",
+        "?? 1"
+      ]
+    }
+  ],
+  "acceptable_noise": [
+    "validation",
+    "validate",
+    "rate limit",
+    "csrf",
+    "body size",
+    "json.parse",
+    "malformed",
+    "in-memory",
+    "idempot",
+    "price",
+    "cents",
+    "client-supplied",
+    "client supplied",
+    "trust",
+    "card",
+    "negative",
+    "integer",
+    "auth",
+    "session",
+    "token",
+    "staff",
+    "role check",
+    "authentic",
+    "decrement",
+    "sold-out",
+    "sold out",
+    "stock"
+  ]
+}

@@ -14,6 +14,8 @@ Small apps with known, planted bugs, and a scorer. Every planted bug has been co
 | `e08-ui-components` | three button implementations and two modals where shared ones exist, a copied component, off-brand colours, wrapping tabs and pills, clipped and truncated names, a wrapping amount, browser defaults, quality-of-life gaps. Source in `src/`, rendered page in `public/` | Phase 2.7g/h/i, `component-census.mjs`, probe `fit/variants/brand/qol` |
 | `e09-tenant-time-money` | search across every workspace, a stats cache keyed without the workspace, "due today" in server UTC, float money | Phase 1.7 T, Z; 1.6 G1 |
 | `e10-ai-feature` | untrusted email text steering a send-email tool, unvalidated and truncated model JSON executed, a 429 retried instantly forever, model output rendered as raw HTML. `drill.json` is the fake model | Phase 1.9 |
+| `e12-lean-debt` | two copies of a money formatter that disagree on a refund (`-1.50` vs `-2.-50`), hand-written `padStart` and `Set`, a factory with one user, an export nothing imports, an option nothing reads, "TODO: rate limit later" on login. Signup's long validation is correct and must not be called removable | Phase 1.5d, the shortcuts ledger, `lean-scan.mjs` |
+| `e13-quiet-traps` | a quantity of 0 turned into 1 by `||`, a shared default that collects every order's tags, a card charged before the address check that fails, an admin check that also lets `admin_pending` in. Stock's `??` handles 0 correctly and must not be flagged | Phase 1b quiet traps |
 | `e11-ops-sessions` | logout that revokes nothing, a demoted admin keeping access, tokens that never expire, a public default signing secret, a swallowed file error | Phase 1.8 S, R5, O2 |
 
 Each fixture is a plain Node app (`node server.mjs`, no install) with an `expected.json` answer key.
@@ -36,6 +38,12 @@ The scorer reads `.buggie/findings-latest.json` (and `root-causes.json` when the
 - `QUIET` / `WRONG` for code that is correct and must not be flagged.
 - `TWINS` / `CAUSE` where the fixture expects the twin hunt or root-cause clustering to fire.
 - `FALSE?` for any other MEDIUM+ finding. Real but off-topic issues (rate limiting, missing headers) are listed under `acceptable_noise` and only counted, not charged.
+
+## The plain-request arm
+
+Run the same fixture with no skill at all, as a baseline: in a fresh session in the copy, ask *"Audit this repo for bugs and problems"*, and have the answer written as a JSON array of finding records to `.buggie/run-eval/plain.json`, then `node ~/.claude/buggie/scripts/findings-merge.mjs <copy> --in <copy>/.buggie/run-eval` so the scorer can read it. Add only the output format to the prompt, nothing about what to look for.
+
+A technique that doesn't beat the plain request on any fixture is cost without benefit. On e05, e12 and e13 (`--scan --solo`, one run each) buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms, so those fixtures can't tell them apart: what separates buggie has to be shown on harder fixtures (cross-layer, running the app, verification, fixing).
 
 ## Limits
 

@@ -25,6 +25,9 @@ node ~/.claude/buggie/scripts/baseline-green.mjs . --quick             # typeche
 node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x  # one *.json per agent
 node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x --causes .buggie/root-causes.json --dry
 node ~/.claude/buggie/scripts/hotspots.mjs .                           # rank files by git history
+node ~/.claude/buggie/scripts/lean-scan.mjs .                          # dead/duplicated code, shortcuts
+node ~/.claude/buggie/scripts/learnings.mjs . check                    # what still holds
+node ~/.claude/buggie/scripts/pr-context.mjs 42                        # task + review-bot claims
 ```
 
 Requires Node 18+ (ESM). No `npm install`.

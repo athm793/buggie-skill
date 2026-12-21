@@ -5,7 +5,7 @@ team of senior engineers would before a launch. It reads your repo, picks the sp
 from a roster of 19, runs them in parallel, then hands every finding to a skeptic who tries to prove
 it wrong. What reaches your report has survived that attack.
 
-**Version 3.4.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
+**Version 3.5.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
 
 ---
 
@@ -22,7 +22,9 @@ it wrong. What reaches your report has survived that attack.
 | **AI features** | Text from emails or web pages steering the model into actions, output used without checking, half-finished responses, no token ceilings, retries that ignore rate limits, no eval set |
 | **UI and components** | Several components doing one job, copy-pasted variants, raw controls that bypass the shared ones, off-brand styles, text that wraps or clips, missing conveniences (Esc, undo, input kept after an error) |
 | **UX, accessibility, performance** | Dead space, motion, navigation, keyboard traps, contrast, touch targets, slow routes, layout shift |
-| **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish |
+| **Quiet traps** | A 0 or empty value read as "not given", a shared default that every call changes, a charge made before a check that can still fail, a role check that also matches `admin_pending` |
+| **Code that shouldn't exist** | Two copies of a helper that now disagree, dead code and unread options, hand-written built-ins, wrappers with one user, a TODO in login or payment code with no date or condition. It never suggests removing validation, error handling or security checks |
+| **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish, and for a pull request, whether each thing it was meant to do got done |
 
 The four production areas alone are 155 numbered checks, each with a way to prove it on a running copy of your app.
 
@@ -33,12 +35,13 @@ The four production areas alone are 155 numbered checks, each with a way to prov
 1. **Intake.** It runs your typecheck and tests first and records what already fails, so an old failure is never reported as a new finding. It ranks files by how often git history shows them being fixed, lists the promises your app makes (in UI copy, docs, names and roles), and starts a throwaway copy of the app to test against.
 2. **The crew.** Specialists are chosen from what the repo contains: no data engineer on a project with no database. The ones not staffed are printed too, so you know which lens is missing.
 3. **Flow tracers.** One agent per user journey follows it across every layer (screen, API, logic, database, jobs), because many bugs live between layers rather than inside one.
-4. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Verdicts are UPHELD, UNDECIDED or REFUTED. Refuted findings are logged with the reason, not hidden.
+4. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Verdicts are UPHELD, UNDECIDED or REFUTED. Refuted findings are logged with the reason, not hidden. Critical and high findings also get a second skeptic on a different model; if the two disagree, the finding is marked unverified with both reasons. On a pull request, every review-bot comment (CodeRabbit, Greptile, Copilot and others) goes through the same check.
 5. **Twin hunt.** Each confirmed bug is turned into a general pattern and searched for across the whole repo, so you get every copy of a mistake, not just the first.
 6. **Root causes.** Findings are grouped by the missing mechanism behind them (one auth guard, one shared key-state store), so you can fix the cause once instead of patching each symptom.
 7. **Debrief.** A prioritized report: should you be worried, what to do first, health grades per area, every promise marked kept or broken, and what was not tested.
+8. **Learnings.** When a finding turns out wrong for a reason true of the whole project, the reason is kept in `.buggie/learnings.jsonl` with the code it cites, so the next run doesn't raise it again. A learning is dropped once that code is gone.
 
-With `--fix`, confirmed findings are grouped into units whose files do not overlap, fixed in parallel on a branch, verified against the recorded baseline, and committed one finding at a time.
+With `--fix`, confirmed findings are grouped into units whose files do not overlap, fixed in parallel on a branch, verified against the recorded baseline, and committed one finding at a time. Fixers reuse what your code already has before writing anything new. The round re-tests after every 5 fixes, stops after 2 fixes that had to be undone, and never goes past 50; an undone fix keeps its regression test.
 
 ---
 
@@ -82,6 +85,7 @@ Do not put the `phases/` files under `~/.claude/commands/`: Claude Code turns ev
 /buggie --triage         Five-minute pulse: top risks and a health score
 /buggie --pr [N]         Review a pull request's changes
 /buggie --staged         Review staged files
+/buggie --pr 42 --task "..."   Also check the change against a task you describe
 ```
 
 Focus on one area:
@@ -98,6 +102,7 @@ Focus on one area:
 /buggie --perf           Performance
 /buggie --a11y           Accessibility and mobile
 /buggie --arch           Architecture and tech debt
+/buggie --lean           Dead and duplicated code, hand-written built-ins, risky TODOs
 ```
 
 Crew size:
@@ -108,6 +113,7 @@ Crew size:
 /buggie --solo           One agent, in sequence: right for a single file
 /buggie --crew N         Set the crew size yourself
 /buggie --no-verify      Skip the skeptics; every finding is then capped at PROBABLE
+/buggie --second-model codex   Use Codex (or gemini) for the second opinion, on your own plan
 /buggie --ci             No prompts, no fixes, a report and an exit code
 ```
 
@@ -158,6 +164,9 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 | `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
 | `sec-scan.mjs` | The security classes AI code ships broken, exit 1 on a critical |
 | `buggie-scan.mjs` | Both scans, one exit code |
+| `lean-scan.mjs` | Dead exports, one helper defined in several files, identical functions, hand-written built-ins, and every TODO/FIXME/HACK with whether it says when |
+| `learnings.mjs` | Lists, adds and checks what buggie has learned about a project; marks a learning stale when its cited code is gone |
+| `pr-context.mjs` | A pull request's description, the issues it closes, and every review-bot comment, via the GitHub CLI (read-only) |
 
 ```bash
 node ~/.claude/buggie/scripts/buggie-scan.mjs .     # drop into CI
@@ -169,11 +178,13 @@ The scanners are static heuristics: a clean run means no static hits, not "verif
 
 ## Test apps
 
-`evals/` holds eleven small apps, each with planted bugs and a list of what a review should find,
+`evals/` holds thirteen small apps, each with planted bugs and a list of what a review should find,
 plus `score.mjs` to grade a run against it. They cover a cross-layer silent cap, a broken promise,
 an IDOR with copies, a shared root cause, a clean app that should produce no findings, a provider
 fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
-money bugs, an AI feature, and session handling. See [`evals/README.md`](evals/README.md).
+money bugs, an AI feature, session handling, code that shouldn't exist, and quiet traps. See [`evals/README.md`](evals/README.md).
+
+Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the two newest apps and the clean one, buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms: small apps like these don't tell them apart, and the changelog says so.
 
 ---
 
@@ -204,6 +215,8 @@ The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`.
 ---
 
 ## Credits
+
+Several 3.5 features adapt ideas from [gstack](https://github.com/garrytan/gstack) (the fix-loop brakes, the second model, project learnings, review-bot triage, the task check, the quiet-traps list) and [Ponytail](https://github.com/DietrichGebert/ponytail) (the smallest-fix ladder and the unnecessary-code and shortcut checks).
 
 The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
 

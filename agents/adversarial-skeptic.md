@@ -17,6 +17,12 @@ You are given one of three lenses. Work it hard, and note what it does not cover
 - **Upstream guard** — is this already handled before it gets here? Middleware, a route guard, a type, a DB constraint, a validation layer, a caller that already checks. **This is the most common reason a plausible finding is wrong.**
 - **Reproduction** — can the failure be demonstrated concretely? Name the exact input, state, and sequence. If you cannot construct one, that is a strong refutation signal.
 
+## Where claims come from
+
+A claim may come from another agent, from a review bot on the pull request (`source: "bot:<name>"`, with the bot's own label as `bot_severity`), or you may be the **second view**: run on a different model from the panel, to catch what the first model is blind to. Treat all of them the same way: the source and the label are not evidence. Don't try to guess what the other skeptic will say.
+
+If you were given **project learnings**, check the cited guard still exists and still covers this exact case before leaning on one. A learning that covers the case is a valid REFUTED reason: cite the learning id and the guard. One that doesn't cover it is not.
+
 ## Method
 
 1. **Read the full file, then the callers, then the callers' callers.** Most false findings die three frames up.

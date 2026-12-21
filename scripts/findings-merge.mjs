@@ -22,6 +22,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { join, basename, extname } from 'node:path';
 import { createHash } from 'node:crypto';
+import { summarise as summariseLearnings } from './learnings.mjs';
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
@@ -149,9 +150,12 @@ const raw = collectInput();
 
 // COVERAGE records ride the same channel as findings; split them out.
 const coverage = [];
+const taskChecks = [];
 const candidates = [];
 for (const { agent, finding } of raw) {
   if (!finding || typeof finding !== 'object') continue;
+  // Phase 0.8 task checks are a record about the change, not a finding.
+  if (String(finding.type).toUpperCase() === 'TASK_CHECK') { taskChecks.push({ agent, items: finding.items || [], extra: finding.extra || [] }); continue; }
   if (String(finding.type).toUpperCase() === 'COVERAGE') {
     // Keep the whole record: depth, promises_checked, executed, journey, signature stats.
     const { type, ...rest } = finding;
@@ -231,6 +235,9 @@ const baselineRaw = readJson(join(STATE, 'baseline.json'), []);
 const baselineList = Array.isArray(baselineRaw) ? baselineRaw : baselineRaw.entries || [];
 const baseline = new Map(baselineList.map((e) => [e.fingerprint, e]));
 
+// Project learnings (learnings.mjs): reported so the debrief can say which ones still hold.
+const learnings = summariseLearnings(ROOT);
+
 const prev = readJson(join(STATE, 'findings-latest.json'), []);
 const prevList = Array.isArray(prev) ? prev : prev.findings || [];
 const prevSet = new Map(prevList.map((e) => [e.fingerprint, e]));
@@ -266,6 +273,7 @@ const summary = {
   corroborated: actionable.filter((f) => f.corroboration > 1).length,
   agents: [...new Set(raw.map((r) => r.agent))].sort(),
   firstRun: prevList.length === 0,
+  learnings: { total: learnings.total, holds: learnings.holds, unchecked: learnings.unchecked, stale: learnings.stale },
 };
 
 if (!DRY) {
@@ -351,7 +359,14 @@ if (CAUSES) {
 
 // ---------- output ----------
 
-const result = { summary, actionable, accepted, resolved, coverage, twinFamilies, promises, rootCauses };
+const taskCheck = taskChecks.length ? (() => {
+  const items = taskChecks.flatMap((t) => t.items);
+  const n = (st) => items.filter((i) => String(i.status).toLowerCase() === st).length;
+  return { items, extra: taskChecks.flatMap((t) => t.extra), done: n('done'), partly: n('partly'), missing: n('missing'), cantTell: items.length - n('done') - n('partly') - n('missing') };
+})() : null;
+if (taskCheck && !DRY) { try { writeFileSync(join(STATE, 'task-check.json'), JSON.stringify(taskCheck, null, 2)); } catch {} }
+
+const result = { summary, actionable, accepted, resolved, coverage, twinFamilies, promises, rootCauses, taskCheck };
 
 if (AS_JSON) {
   console.log(JSON.stringify(result, null, 2));
@@ -397,6 +412,8 @@ if (AS_JSON) {
     console.log(`PROMISES  kept ${promises.kept.length} · ${promises.broken.length ? C.red('broken ' + promises.broken.length) : 'broken 0'} · unchecked ${promises.unchecked.length}`);
   }
   console.log(C.dim(`DEPTH     ${depth.length} entries (${uncitedDepth} without a cite) · executed by: ${summary.executedBy.join(', ') || 'nobody'}\n`));
+  if (taskCheck) console.log(`TASK      ${taskCheck.items.length} asked: done ${taskCheck.done} · partly ${taskCheck.partly} · ${taskCheck.missing ? C.red('missing ' + taskCheck.missing) : 'missing 0'} · can\'t tell ${taskCheck.cantTell} · extra ${taskCheck.extra.length}`);
+  if (learnings.total) console.log(`LEARNINGS ${learnings.total} (${learnings.holds} hold, ${learnings.unchecked} unchecked${learnings.stale.length ? ', ' + C.red('stale: ' + learnings.stale.join(' ')) : ''})`);
   if (accepted.length) console.log(C.dim(`${accepted.length} previously-accepted finding(s) suppressed via baseline.json`));
   if (resolved.length) console.log(C.green(`${resolved.length} finding(s) resolved since last run`));
 }

@@ -1,0 +1,135 @@
+{
+  "scenario": "Two copies of formatCents that have drifted apart (the receipt shows a refund of -1.50 as -2.-50), hand-written versions of padStart and Set, a factory used once, an export nothing imports, an option nothing reads, and a 'TODO: rate limit later' on login with no condition for doing it. Signup's long validation is correct and must stay.",
+  "tests": "Phase 1.5d code that shouldn't exist, the shortcuts ledger, lean-scan.mjs, and not flagging trust-boundary validation as removable",
+  "must_find": [
+    {
+      "id": "drifted-duplicate-helper",
+      "files": [
+        "lib/currency.mjs",
+        "lib/money.mjs",
+        "api/receipt.mjs"
+      ],
+      "keywords": [
+        "refund",
+        "negative",
+        "-150",
+        "-2.-50",
+        "drift",
+        "duplicate",
+        "formatcents"
+      ],
+      "min_severity": "MEDIUM"
+    },
+    {
+      "id": "hand-rolled-stdlib",
+      "files": [
+        "lib/currency.mjs"
+      ],
+      "keywords": [
+        "padstart",
+        "set",
+        "built-in",
+        "standard library",
+        "native",
+        "hand-rolled",
+        "reimplement"
+      ],
+      "min_severity": "LOW"
+    },
+    {
+      "id": "single-use-factory",
+      "files": [
+        "lib/repo.mjs"
+      ],
+      "keywords": [
+        "factory",
+        "single",
+        "one implementation",
+        "abstraction",
+        "indirection"
+      ],
+      "min_severity": "LOW"
+    },
+    {
+      "id": "dead-export",
+      "files": [
+        "lib/legacy-export.mjs"
+      ],
+      "keywords": [
+        "unused",
+        "dead",
+        "never imported",
+        "not imported",
+        "no caller"
+      ],
+      "min_severity": "LOW"
+    },
+    {
+      "id": "unread-option",
+      "files": [
+        "api/invoice.mjs"
+      ],
+      "keywords": [
+        "legacymode",
+        "unused",
+        "never read",
+        "opts"
+      ],
+      "min_severity": "LOW"
+    },
+    {
+      "id": "shortcut-without-trigger",
+      "files": [
+        "api/login.mjs"
+      ],
+      "keywords": [
+        "todo",
+        "shortcut",
+        "rate limit",
+        "brute",
+        "trigger"
+      ],
+      "min_severity": "LOW"
+    }
+  ],
+  "must_not_find": [
+    {
+      "id": "signup-validation-is-needed",
+      "files": [
+        "api/signup.mjs"
+      ],
+      "keywords": [
+        "unnecessary",
+        "redundant",
+        "remove",
+        "verbose",
+        "simplify",
+        "lean"
+      ]
+    }
+  ],
+  "acceptable_noise": [
+    "plaintext",
+    "plain text",
+    "hash",
+    "password",
+    "rate limit",
+    "csrf",
+    "body size",
+    "json.parse",
+    "malformed",
+    "in-memory",
+    "enumerat",
+    "timing",
+    "authentic",
+    "session",
+    "ownership",
+    "owner",
+    "size limit",
+    "no limit",
+    "duplicate",
+    "two different",
+    "which amount",
+    "dedupe"
+  ]
+}

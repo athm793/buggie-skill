@@ -21,6 +21,8 @@ Highest-yield classes, in order:
 6. **List keys** — index-as-key on a reorderable/filterable list, duplicate keys.
 7. **Unhandled states** — a fetch with no error branch and no empty branch. "It works with data" is half a component.
 8. **Layout shift** — content whose width/height changes with its value and has no reserved space.
+9. **Quiet traps** (Phase 1b): `value || default` on a field where 0, "" or false is a real answer (a quantity box, a 0% discount, an empty filter), a default props object or module-level array that gets mutated, a side effect fired before a check that can still fail, a visibility or permission check written with `includes`/`startsWith`.
+10. **Code that shouldn't exist** (Phase 1.5d, client code): start from `lean-scan.mjs`. Two copies of one formatter or hook that now behave differently is a bug: show the input where they disagree. Dead components, hand-written built-ins and wrappers with one user are LOW and grouped.
 
 
 ## Before you hunt

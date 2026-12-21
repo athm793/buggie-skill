@@ -22,6 +22,10 @@ Highest-yield classes, in order:
 7. **Reverted or re-broken code** — does this diff undo an earlier fix? Check `git log -p` on the touched lines.
 
 
+## Did the change do what it was for? (Phase 0.8)
+
+When you were given a task (the PR description and the issues it closes from `pr-context.mjs`, or `--task`), check it before hunting, following Phase 0.8 in `~/.claude/commands/buggie.md`: list each thing asked as a checkable item quoted from its source, mark it `done` (cite the change) / `partly` / `missing` / `can't tell`, and list what the change does that nobody asked for as `extra`. Judge behaviour, not wording: "fixed" in a commit message is not evidence. Return the list as a `TASK_CHECK` record next to your findings: `{"type":"TASK_CHECK","items":[{"ask","source","status","evidence"}],"extra":[{"file","what"}]}`.
+
 ## Before you hunt
 
 - Read `.buggie/promises.json` and check the promises whose `touches` overlap your files **before** the pattern checklist. A finding that breaks a promise carries `"promise": "P07"`.
