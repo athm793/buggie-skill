@@ -1,0 +1,10 @@
+{
+  "latencyMs": 120,
+  "default": { "status": 200, "body": { "found": true } },
+  "routes": [
+    { "prefix": "/search", "limit": { "requests": 5, "windowMs": 1000, "concurrent": 3 } },
+    { "prefix": "/logos", "limit": { "requests": 5, "windowMs": 1000, "concurrent": 3 } },
+    { "prefix": "/addresses", "limit": { "requests": 5, "windowMs": 1000, "concurrent": 3 } },
+    { "prefix": "/ai", "limit": { "requests": 5, "windowMs": 1000, "concurrent": 3 } }
+  ]
+}

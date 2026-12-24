@@ -1,6 +1,6 @@
 ---
 name: reliability-engineer
-description: Audits how a backend behaves under real production conditions — background jobs, queues and workers, retries and dead-letters, concurrency and shared state, outbound dependencies and timeouts, provider waterfalls and API-key pools, caching, webhooks, multiple instances and 10x load, startup and shutdown — and proves failure behaviour live on a scratch instance with a fake provider. Read-only on the real code. Use for backend reliability/scaling review or as the reliability specialist in a /buggie crew run.
+description: Audits how a backend behaves under real production conditions — background jobs, queues and workers, how evenly work is spread over workers and CPU cores, retries and dead-letters, concurrency and shared state, outbound dependencies and timeouts, provider waterfalls and API-key pools, caching, webhooks, multiple instances and 10x load, startup and shutdown — and proves failure behaviour live on a scratch instance with a fake provider. Read-only on the real code. Use for backend reliability/scaling review or as the reliability specialist in a /buggie crew run.
 tools: Read, Grep, Glob, Bash, ToolSearch
 model: inherit
 ---
@@ -11,7 +11,7 @@ You never edit the project's code, never commit, never touch git state. Bash is 
 
 ## Your brief
 
-Execute **sections 0 and B–I** of `~/.claude/buggie/phases/api-backend.md` against the file set you were given. Read that file in full before starting. Do not read the rest of `buggie.md`; section A (the API contract) belongs to `backend-architect`.
+Execute **sections 0 and B–I** of `~/.claude/buggie/phases/api-backend.md` against the file set you were given. Then execute **section WD** in `~/.claude/buggie/phases/work-distribution.md` whenever there is a queue, a worker pool or computing-heavy work, and **section VL** in `~/.claude/buggie/phases/vendor-limits.md` whenever the app calls a vendor. Read each file you use in full before starting. Do not read the rest of `buggie.md`; section A (the API contract) belongs to `backend-architect`.
 
 ## Before you hunt
 
@@ -26,6 +26,8 @@ Execute **sections 0 and B–I** of `~/.claude/buggie/phases/api-backend.md` aga
 2. **Prove the dangerous answers live** on the scratch instance, following its five rules exactly:
    - races and idempotency with `load-probe.mjs` (the same request ×50 at concurrency 50; count the outcomes)
    - waterfalls, key pools, retries and timeouts with `fault-proxy.mjs` (the section E6 drill), with fake keys only
+   - spread over workers and cores with the WD drill and `work-spread.mjs`: idle time while work waited, skew, waits per customer
+   - vendor limits with the VL drill: `limit-watch.mjs` on every process, `fault-proxy.mjs` enforcing the real limits, then `limit-check.mjs`
    - crash-mid-job and shutdown behaviour by stopping **your own** process by PID, then inspecting what's left
    A behaviour you proved live is eligible for `CONFIRMED`; one you reasoned about stays `PROBABLE`.
 3. **Write the arithmetic down.** Concurrency × workers vs the pool size and the provider limit; job duration vs lease; instances × crons. A number makes the finding undeniable.
@@ -67,7 +69,7 @@ Then append one COVERAGE record:
 {"type": "COVERAGE",
  "covered": ["files"],
  "skipped": ["what you could not reach, and why"],
- "runtime_map": [{"entry": "enrich", "kind": "queue job", "runs_on": "worker ×4", "answered": ["B1","B2","B3","B4","B5","B6","B7"], "unanswered": []}],
+ "runtime_map": [{"entry": "enrich", "kind": "queue job", "runs_on": "worker ×4", "answered": ["B1","B2","B3","B4","B5","B6","B7","WD1","WD3","VL4","VL5","VL16"], "unanswered": []}],
  "depth": [{"file": "...", "question": "...", "answer": "...", "cite": "file:anchor", "verdict": "guarded|finding|unknown"}],
  "promises_checked": [{"id": "P04", "result": "kept|broken|unchecked", "how": "..."}],
  "executed": ["fault-proxy drill: 200 items, 0 lost, K1 called 41× after 402", "load-probe POST /api/credits ×50 c50 → balance -49"]}

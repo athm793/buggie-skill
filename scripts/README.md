@@ -49,11 +49,17 @@ Honest limit: identity is anchored to a natural-language claim, so heavily rewor
 
 **backend-census.mjs** — the starting list for Phase 1.6: route handlers (framework and hand-rolled), jobs, queues and schedulers (in-process and platform), outbound calls and whether a timeout is visible near each, env-held keys and key lists, provider/fallback lists, module-level mutable state, signal handlers, `Promise.all` fan-out, retry loops and whether jitter is visible, error bodies sent without an error status, in-memory rate limiters. Candidates with `file:line`, never findings. JS/TS only.
 
-**fault-proxy.mjs** — a fake provider or model for drills on scratch. Per key and per path it can succeed, fail with any status and body (including "out of credits" inside a 200), rate-limit with `Retry-After`, hang, or be slow, using `first`, `after`, `every`, probability or time-window rules. Logs every request with the key used, and serves `/__stats`. Binds to 127.0.0.1. Prefer count rules (`first`, `after`) to time windows: windows count from when the proxy started, not from the first request.
+**fault-proxy.mjs** — a fake provider or model for drills on scratch. Per key and per path it can succeed, fail with any status and body (including "out of credits" inside a 200), rate-limit with `Retry-After`, hang, or be slow, using `first`, `after`, `every`, probability or time-window rules. A route can carry a real `limit` (requests per window, calls at once) that is enforced as a vendor would, with `Retry-After`. Logs every request with the key used, and serves `/__stats`. Binds to 127.0.0.1. Prefer count rules (`first`, `after`) to time windows: windows count from when the proxy started, not from the first request.
 
 **load-probe.mjs** — N requests at concurrency C against a local URL (refuses anything else), with status counts and p50/p95/p99. The same request ×50 at concurrency 50 is the standard race and idempotency test.
 
 **ease-scan.mjs** — the static half of Phase 3.5: browser dialogs, blocked paste, vague or raw errors, "Success" messages, list state that is lost on refresh, rows that navigate by script, Enter handlers that ignore Japanese/Chinese/Korean typing, dialogs that open dialogs, deep routes, and whole-app gaps (no undo, no unsaved-changes guard, no 404 page). Candidates only, always exits 0, honours `.buggierc.json` `allow`.
+
+**work-spread.mjs** — reads a log of jobs (`id, worker, start, end`, optionally `queued, queue, tenant`) and reports skew between workers, worker time idle while work waited, workers that never got anything, waits per queue and customer, items run twice, and the finish time against the best possible. `--cores N` samples how busy each CPU core is and shows a container's CPU limit; add `--pid` for one process. Changes nothing.
+
+**limit-watch.mjs** — loaded with `node --import`, records an app's own outgoing calls through Node's diagnostics channels (fetch, undici, http, https): host, times, status, limit headers and a fingerprint of the key. It changes no call and never stores a key, full path, query or body. Node 20+.
+
+**limit-check.mjs** — compares that log, or a fault-proxy log, with each vendor's limits: highest rate in any window, most calls at once, share of the allowance used, refusals, calls sent before `Retry-After` had passed, processes sharing a key. `--ci` exits 1 when a limit was broken.
 
 **component-census.mjs** — the static half of Phase 2.7g: every component with its usage count, families of components playing one role (with the canonical one and the lines of code in the others), near-copies by tag/class/attribute/prop overlap, raw native controls outside the shared directory, hard-coded style per file, unused and one-off components.
 

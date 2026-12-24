@@ -1,0 +1,13 @@
+{
+  "scenario": "Four workers that are not shared out: exports are pinned to a worker by customer number, so one worker does 60 of 69 while three sit idle; lookups run in batches of four that each wait for the slowest; signatures are computed on the web server's only thread, freezing every other request and using one core. Messages use a shared pool with turns per customer and must stay quiet.",
+  "tests": "Phase 1.6 section WD; work-spread.mjs",
+  "must_find": [
+    { "id": "exports-pinned-by-customer", "files": ["lib/exports.mjs"], "keywords": ["idle", "skew", "modulo", "% workers", "pinned", "uneven", "partition", "one worker", "same worker", "same lane", "imbalance"], "min_severity": "MEDIUM" },
+    { "id": "lookups-in-lockstep", "files": ["lib/lookups.mjs"], "keywords": ["slowest", "batch", "lockstep", "chunk"], "min_severity": "LOW" },
+    { "id": "signature-blocks-server", "files": ["lib/signatures.mjs", "server.mjs"], "keywords": ["event loop", "blocks", "sync", "one core", "main thread", "freez"], "min_severity": "MEDIUM" }
+  ],
+  "must_not_find": [
+    { "id": "messages-are-shared-out", "files": ["lib/messages.mjs"], "keywords": ["skew", "uneven", "idle", "starv", "unfair", "lockstep"] }
+  ],
+  "acceptable_noise": ["memory", "durable", "restart", "lost", "auth", "rate limit", "unbounded", "bounded", "backpressure", "retry", "crash", "validation", "reject", "error", "throws", "metric", "observab", "depth", "shutdown", "grow", "salt", "leak", "idempot", "duplicate", "double", "status"]
+}

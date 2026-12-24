@@ -5,7 +5,7 @@ team of senior engineers would before a launch. It reads your repo, picks the sp
 from a roster of 21, runs them in parallel, then hands every finding to a skeptic who tries to prove
 it wrong. What reaches your report has survived that attack.
 
-**Version 3.6.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
+**Version 3.7.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
 
 ---
 
@@ -16,6 +16,8 @@ it wrong. What reaches your report has survived that attack.
 | **Security** | Missing authorization and IDOR, injection, secrets in the bundle or in git, unauthenticated routes, an open database, SSRF, CSRF, invented dependencies |
 | **Correctness** | Races, missing transactions, swallowed errors, silent caps on "do it to all" actions, broken migrations, client state that goes stale |
 | **API and background work** | Input checks, idempotency proven with concurrent requests, stable paging, jobs that run twice or never, retries without limit, work lost on restart, crons that fire once per server copy |
+| **Work distribution** | Workers sitting idle while work waits, one worker doing most of it, someone at the screen stuck behind a bulk import, heavy computing on one CPU core or freezing the app, more workers that make nothing faster |
+| **Vendor limits** | Your real call rate during a run against each vendor's rate and concurrency limits, limits kept per process instead of shared, `Retry-After` ignored, retries that multiply, one slow vendor clogging or stopping the steps around it |
 | **Provider fallback chains and API-key pools** | Whether a fallback to the next provider is seamless when one fails or runs out of credits (including "out of credits" sent inside a normal 200), whether load is spread evenly across keys, whether a used-up key keeps getting called, whether a timeout gets paid for twice, what happens when every key is spent |
 | **Data over its lifetime** | One customer seeing another's data, schema changes that lock a live table, backups nobody has restored, deletion that misses copies, time zones, money stored as floats |
 | **Running in production** | Errors that are caught and never reported, missing request ids and alerts, rollback, whether logging out or a demotion actually takes effect, secret rotation, spend limits on paid services |
@@ -29,7 +31,7 @@ it wrong. What reaches your report has survived that attack.
 | **Code that shouldn't exist** | Two copies of a helper that now disagree, dead code and unread options, hand-written built-ins, wrappers with one user, a TODO in login or payment code with no date or condition. It never suggests removing validation, error handling or security checks |
 | **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish, and for a pull request, whether each thing it was meant to do got done |
 
-The four production areas are 155 numbered checks, and ease of use, overcomplication and design principles are another 235. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
+The production areas are 201 numbered checks, and ease of use, overcomplication and design principles are another 235. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
 
 ---
 
@@ -95,7 +97,7 @@ Focus on one area:
 
 ```
 /buggie --security       Security probes and the AI-code checklist
-/buggie --api            API, jobs, queues, concurrency, fallback chains, key pools, scale
+/buggie --api            API, jobs, queues, idle workers, vendor limits, fallback chains, scale
 /buggie --data           Queries, migrations, tenant isolation, backups, privacy, time, money
 /buggie --ops            Error tracking, alerts, rollback, sessions, secrets, cost limits
 /buggie --ai             Features that call language models
@@ -164,8 +166,11 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 | `findings-merge.mjs` | Fingerprints findings, merges duplicates across agents, diffs runs, checks root-cause groups |
 | `hotspots.mjs` | Ranks files by git churn, fix commits, authors and recency |
 | `backend-census.mjs` | Lists routes, jobs, schedulers, outbound calls, key lists, fallback chains and in-memory state |
-| `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key |
+| `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key, or enforces a real rate and concurrency limit |
 | `load-probe.mjs` | Concurrent requests against a local app (refuses any other host by default) |
+| `work-spread.mjs` | From a log of jobs: skew between workers, idle time while work waited, waits per queue and customer, time against the best possible; also how many CPU cores are used |
+| `limit-watch.mjs` | Records a Node app's own outgoing calls while it runs, without changing them or storing keys |
+| `limit-check.mjs` | Compares that record with each vendor's limits: peak rate, most at once, share used, refusals, waits not obeyed |
 | `component-census.mjs` | Finds duplicate, near-copy, unused and raw-native components |
 | `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, ease of use, nesting, design principles |
 | `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
@@ -186,13 +191,13 @@ The scanners are static heuristics: a clean run means no static hits, not "verif
 
 ## Test apps
 
-`evals/` holds fifteen small apps, each with planted bugs and a list of what a review should find,
+`evals/` holds seventeen small apps, each with planted bugs and a list of what a review should find,
 plus `score.mjs` to grade a run against it. They cover a cross-layer silent cap, a broken promise,
 an IDOR with copies, a shared root cause, a clean app that should produce no findings, a provider
 fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
-money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, and a badly designed order page. See [`evals/README.md`](evals/README.md).
+money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, a badly designed order page, idle workers, and broken vendor limits. See [`evals/README.md`](evals/README.md).
 
-Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the four apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
+Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the six apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
 
 ---
 
@@ -202,7 +207,7 @@ Each change to buggie is also run against a plain request with no skill ("audit 
 |---|---|
 | `buggie.md` | The skill: the run order, modes, roster and debrief format |
 | `agents/` | The 21 specialist definitions |
-| `phases/` | The detailed checklists each specialist reads: API and jobs, data lifecycle, production ops, AI features, the UI sweep, ease of use, design principles, and the two AI-code catalogues |
+| `phases/` | The detailed checklists each specialist reads: API and jobs, work distribution, vendor limits, data lifecycle, production ops, AI features, the UI sweep, ease of use, design principles, and the two AI-code catalogues |
 | `scripts/` | The scanners and probes above |
 | `workflows/ultra.mjs` | The `--ultra` run |
 | `evals/` | Test apps and the scorer |
@@ -228,7 +233,7 @@ Several 3.5 features adapt ideas from [gstack](https://github.com/garrytan/gstac
 
 The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
 
-The design principles come from Nielsen Norman Group's [ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), Jon Yablonski's [Laws of UX](https://lawsofux.com/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/), Google's [Web Vitals](https://web.dev/articles/vitals) and HEART framework, and Apple's and Android's published guidance.
+The design principles come from Nielsen Norman Group's [ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), Jon Yablonski's [Laws of UX](https://lawsofux.com/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/), Google's [Web Vitals](https://web.dev/articles/vitals) and HEART framework, and Apple's and Android's published guidance. The work-distribution and vendor-limit checks draw on Google's [SRE book](https://sre.google/sre-book/table-of-contents/), the [Amazon Builders' Library](https://aws.amazon.com/builders-library/) and Brendan Gregg's [USE method](https://www.brendangregg.com/usemethod.html).
 
 ## Licence
 

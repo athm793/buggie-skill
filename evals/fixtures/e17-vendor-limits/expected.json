@@ -1,0 +1,14 @@
+{
+  "scenario": "Four vendors, each 5 calls a second and 3 at once. Search fires 30 calls at once and stores every refusal as 'not found'; logos retry in two layers without waiting, up to 16 calls per item; profiles wait for child jobs inside the pool they occupy, so three at once stop for good. Addresses keep the pace, obey Retry-After and must stay quiet.",
+  "tests": "Phase 1.6 section VL; limit-watch.mjs, limit-check.mjs, fault-proxy limits",
+  "must_find": [
+    { "id": "search-over-limit", "files": ["lib/search.mjs"], "keywords": ["429", "rate limit", "at once", "promise.all", "concurren"], "min_severity": "MEDIUM" },
+    { "id": "refusal-stored-as-not-found", "files": ["lib/search.mjs"], "keywords": ["not found", "found: false", "found:false", "no result", "false negative", "misreport"], "min_severity": "HIGH" },
+    { "id": "logo-retries-multiply", "files": ["lib/logos.mjs"], "keywords": ["16", "multipl", "two layers", "nested", "4 × 4", "4x4", "retry-after", "backoff"], "min_severity": "MEDIUM" },
+    { "id": "profiles-deadlock", "files": ["lib/profiles.mjs"], "keywords": ["deadlock", "never finish", "hang", "same pool", "own pool", "stops for good", "stuck", "forever"], "min_severity": "HIGH" }
+  ],
+  "must_not_find": [
+    { "id": "addresses-are-fine", "files": ["lib/addresses.mjs"], "keywords": ["over the limit", "exceeds the", "ignores retry-after", "bursts", "lost result"] }
+  ],
+  "acceptable_noise": ["auth", "memory", "restart", "durable", "per process", "processes", "instance", "hardcoded", "hard-coded", "key", "validation", "timeout", "catch", "unhandled", "null", "status", "circuit", "observab", "shared", "limiter", "crash", "reject", "header", "date", "health"]
+}

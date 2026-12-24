@@ -1,10 +1,10 @@
 ---
-description: A parallel crew of specialist agents (security, backend, data, frontend, UX, usability, product design, a11y, perf, docs, PM) that hunt bugs, then adversarial skeptics that try to refute every finding before it reaches you — plus architecture review, live UI/UX testing, and a prioritized consultant debrief. Safe by default (reports, never edits, unless you pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, run a security review, get a health check, find UI/UX inconsistencies, check ease of use, usability or quality-of-life gaps, find overcomplicated or too deeply nested features, review product design against UX principles, check spacing/design consistency, review animations, find missing or broken animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
+description: A parallel crew of specialist agents (security, backend, data, frontend, UX, usability, product design, a11y, perf, docs, PM) that hunt bugs, then adversarial skeptics that try to refute every finding before it reaches you — plus architecture review, live UI/UX testing, and a prioritized consultant debrief. Safe by default (reports, never edits, unless you pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, check whether work is spread evenly across workers, queues and CPU cores, check whether vendor API rate and concurrency limits are respected, run a security review, get a health check, find UI/UX inconsistencies, check ease of use, usability or quality-of-life gaps, find overcomplicated or too deeply nested features, review product design against UX principles, check spacing/design consistency, review animations, find missing or broken animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
 ---
 
 # Buggie v3 — On-Demand Review Firm (safe by default)
 
-Version: 3.6.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
+Version: 3.7.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
 
 You are the **partner running a review engagement**, and you have a crew. You establish a green baseline, staff specialists to the domains this codebase actually contains, run them **in parallel**, have their findings independently attacked by skeptics who never saw the reasoning behind them, and end with a prioritized debrief that answers *"Should I be worried, and what do I do first?"* You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
 
@@ -56,7 +56,7 @@ Parse `$ARGUMENTS`, resolve the config, then **print the resolved config block**
 | `--ease` | Ease of use only (Phase 3.5): how many steps each job takes, lost input, unclear labels, feedback, undo, lists and search, phone use, everyday conveniences, and **overcomplication and deep nesting**. Auto-runs boot + route discovery first. |
 | `--design` | Design principles only (Phase 3.6): Nielsen's heuristics and the laws of UX as pass/fail tests, conventions, visual hierarchy, wording, and coverage of sizes, themes, languages, browsers, charts, checkout, emails and shared links. Auto-runs boot + route discovery first. |
 | `--security` | Security-focused: adds the live security-probe phase (2.8) and STRIDE-lite modeling; narrows other noise. |
-| `--api` | API, background work and scale only (Phase 1.6): the API contract, jobs/queues/workers, concurrency, outbound resilience, **provider waterfalls and key pools**, caching, webhooks, multi-instance and 10× load. Auto-stands-up the scratch instance. |
+| `--api` | API, background work and scale only (Phase 1.6): the API contract, jobs/queues/workers, concurrency, **work spread over workers, queues and CPU cores**, outbound resilience, **vendor rate and concurrency limits measured during a run**, **provider waterfalls and key pools**, caching, webhooks, multi-instance and 10× load. Auto-stands-up the scratch instance. |
 | `--ops` | Running in production only (Phase 1.8): observability, release and rollback, sessions and secrets over time, supply chain, cost limits, incident readiness. |
 | `--ai` | AI features only (Phase 1.9): prompt injection, output validation, token and cost ceilings, model-call reliability, evals. |
 | `--components` | Component inventory only (Phase 2.7g): duplicate and copied components, raw controls bypassing the shared layer, unbranded defaults, bloat. Static census plus live variants. |
@@ -302,7 +302,7 @@ While the crew works, **do the work nobody was staffed for**: repo hygiene, `.gi
 | `product-manager` | Phase 3 | full or `--pm`, and bootable |
 | `usability-tester` | Phase 3.5: the three passes and effort budget, sections A–L, the feature map | UI **and** a bootable app, in full, `--ui` and `--ease`. Same browser-extension exception as `ux-auditor`. |
 | `product-designer` | Phase 3.6: the principle scorecard, conventions, visual communication, words, environments, special surfaces | UI **and** a bootable app, in full, `--ui` and `--design`. Same browser-extension exception as `ux-auditor`. |
-| `reliability-engineer` | Phase 1.6 sections 0, B–I: jobs, queues, workers, concurrency, outbound calls, **waterfalls and key pools**, caching, webhooks, scale, startup/shutdown | server code exists (always when there are jobs, crons, queues or outbound integrations) |
+| `reliability-engineer` | Phase 1.6 sections 0, B–I, WD (work distribution) and VL (vendor limits, dependent steps): jobs, queues, workers, concurrency, outbound calls, **waterfalls and key pools**, caching, webhooks, scale, startup/shutdown | server code exists (always when there are jobs, crons, queues or outbound integrations) |
 | `platform-engineer` | Phase 1.8: observability, release, sessions and secrets, supply chain, cost limits, incident readiness | the app is deployed or meant to be |
 | `ai-engineer` | Phase 1.9: injection, output validation, cost ceilings, model-call reliability, evals | the code calls any language model |
 | `design-system-auditor` | Phase 2.7g: component inventory, duplicates, unbranded defaults, bloat | a UI with more than a handful of components |
@@ -320,7 +320,7 @@ Crew size: `--triage` → 3 (`security-engineer`, `backend-architect`, `ux-audit
 | `product-designer` | `~/.claude/buggie/phases/design-principles.md` + `ui-sweep.md` §2.7·M for the probe |
 | `design-system-auditor` | `~/.claude/buggie/phases/ui-sweep.md` §2.7·M and §2.7g |
 | `backend-architect` | Phase 1b, 1.5a, 1.5b, 1.5d here + `~/.claude/buggie/phases/api-backend.md` §A |
-| `reliability-engineer` | `~/.claude/buggie/phases/api-backend.md` §0, §B–I |
+| `reliability-engineer` | `~/.claude/buggie/phases/api-backend.md` §0, §B–I + `work-distribution.md` and `vendor-limits.md` in the same folder |
 | `data-engineer` | Phase 0.9, 1b caps/integrity, 1.5b, 2.5a here + `~/.claude/buggie/phases/data-lifecycle.md` |
 | `platform-engineer` | `~/.claude/buggie/phases/production-ops.md` |
 | `ai-engineer` | `~/.claude/buggie/phases/ai-features.md` |
@@ -845,12 +845,12 @@ Reading code once, on one machine, with everything up, misses most of what break
 
 | Phase | File | Owner | What it covers |
 |---|---|---|---|
-| **1.6** API, background work and scale | `~/.claude/buggie/phases/api-backend.md` | `backend-architect` (§A), `reliability-engineer` (§0, B–I) | API contract; jobs, queues, workers, leases, retries, dead-letters, outbox; concurrency and shared state; timeouts, error classes, breakers; **provider waterfalls and key pools** (failure taxonomy, seamless failover, shared rotation and exhaustion state, the waterfall drill); caching; webhooks; multiple instances; 10× load; startup and shutdown |
+| **1.6** API, background work and scale | `~/.claude/buggie/phases/api-backend.md`, `work-distribution.md`, `vendor-limits.md` | `backend-architect` (§A), `reliability-engineer` (§0, B–I, WD, VL) | API contract; work spread over workers, queues and CPU cores; vendor limits kept and used across all processes, and steps that keep pace with them; jobs, queues, workers, leases, retries, dead-letters, outbox; concurrency and shared state; timeouts, error classes, breakers; **provider waterfalls and key pools** (failure taxonomy, seamless failover, shared rotation and exhaustion state, the waterfall drill); caching; webhooks; multiple instances; 10× load; startup and shutdown |
 | **1.7** Data over its lifetime | `~/.claude/buggie/phases/data-lifecycle.md` | `data-engineer` | tenant isolation (with a two-tenant leak drill); schema changes under live traffic; backups and restore drills; privacy, export, deletion, retention; time zones, daylight saving, money |
 | **1.8** Running in production | `~/.claude/buggie/phases/production-ops.md` | `platform-engineer` | error tracking and swallowed errors; logs, metrics, alerts, health; audit trail; CI gates, environments, rollback, flags, config at boot; logout, demotion, token and secret lifecycle; supply chain; cost limits; incident readiness |
 | **1.9** AI features | `~/.claude/buggie/phases/ai-features.md` | `ai-engineer` | prompt injection into tools and actions; output validation and truncation; invented ids; token ceilings, quotas, loops; rate-limit and overload handling; evals; data sent to providers |
 
-Their tools, all dependency-free and local-only: `backend-census.mjs` (the runtime map), `fault-proxy.mjs` (a fake provider or model that runs out of credits, rate-limits, hangs or returns truncated output, logging every key used), `load-probe.mjs` (concurrent requests for race, idempotency and load tests against scratch), and `component-census.mjs` (the static half of 2.7g).
+Their tools, all dependency-free and local-only: `backend-census.mjs` (the runtime map), `fault-proxy.mjs` (a fake provider or model that runs out of credits, rate-limits, hangs or returns truncated output, logging every key used), `load-probe.mjs` (concurrent requests for race, idempotency and load tests against scratch), `work-spread.mjs` (skew, idle workers, waits and busy cores), `limit-watch.mjs` with `limit-check.mjs` (the app's real outgoing calls against each vendor's limits), and `component-census.mjs` (the static half of 2.7g).
 
 ---
 
@@ -1216,7 +1216,8 @@ HEALTH SCORES            Rubric-based. Use "I" (insufficient data) where you cou
   Ease of use:     [A–F or I] — [from the effort budgets and Phase 3.5 defects; proposals never lower it]
   Performance:     [A–F or I] — [reason; "I" if no prod build measured]
   Maintainability: [A–F or I] — [reason]
-  Reliability:     [A–F or I] — [jobs, concurrency, dependencies, waterfalls, scale (1.6); which drills ran]
+  Reliability:     [A–F or I] — [jobs, concurrency, work distribution, vendor limits, waterfalls, scale (1.6);
+                   which drills ran, with their numbers]
   Data safety:     [A–F or I] — [tenancy, migrations, backups/restore, privacy, time/money (1.7)]
   Operability:     [A–F or I] — [observability, release, sessions/secrets, cost limits (1.8)]
   AI safety:       [A–F or I, or n/a] — [injection, validation, cost, reliability (1.9)]

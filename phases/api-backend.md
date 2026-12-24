@@ -129,7 +129,7 @@ The robust pattern is writing the job to an outbox table in the same transaction
 
 **C7. Module-level mutable state.** Every `Map`, array, object or `let` at module scope that is written at runtime is per-process state: wrong with multiple instances, lost on restart, and a memory leak if it only grows. List each one with whether it is a harmless cache, a correctness bug, or a leak.
 
-**C8. Distribution of work across workers.** How is work split across workers or instances: a shared queue (good: natural work-stealing), static partitioning by id modulo N (breaks when N changes; hot partitions), or each instance processing "everything" (duplicates)? Does a slow item block a whole worker's batch (head-of-line blocking)? Measure skew where you can: run 200 items through 4 workers on scratch and count per worker.
+**C8. Distribution of work across workers.** How is work split across workers or instances: a shared queue (good: natural work-stealing), static partitioning by id modulo N (breaks when N changes; hot partitions), or each instance processing "everything" (duplicates)? Does a slow item block a whole worker's batch (head-of-line blocking)? Measuring it, and everything else about whether the workers and cores are really used, is section WD in `work-distribution.md`.
 
 ---
 
@@ -244,7 +244,11 @@ node ~/.claude/buggie/scripts/fault-proxy.mjs --port 4810 --config drill.json --
 node ~/.claude/buggie/scripts/load-probe.mjs http://localhost:4610/api/credits/use -n 50 -c 50 -X POST -H "x-session: test" -d '{"amount":1}'
 ```
 
-Both refuse to target anything other than `localhost` / `127.0.0.1` unless `--i-own-this-target` is passed, and buggie never passes it.
+**`work-spread.mjs`** — reads a log of who ran what and when, and reports skew between workers, worker time idle while work waited, waits per queue and customer, and the finish time against the best possible. `--cores` shows how busy each CPU core is. Used by section WD.
+
+**`limit-watch.mjs`** and **`limit-check.mjs`** — the first records the app's own outgoing calls while it runs, without changing them; the second compares them with each vendor's limits. Used by section VL.
+
+The first two refuse to target anything other than `localhost` / `127.0.0.1` unless `--i-own-this-target` is passed, and buggie never passes it.
 
 ---
 
@@ -299,6 +303,16 @@ Both refuse to target anything other than `localhost` / `127.0.0.1` unless `--i-
 - **Startup:** does the app fail fast when required config is missing (a validated env schema at boot), or start and fail on the first request? Are migrations run before traffic, and only once (not by every instance at the same moment)? Is there a readiness signal separate from liveness?
 - **Shutdown:** on SIGTERM, does it stop taking new requests, finish or hand back in-flight work, release leases (B6), flush buffers (logs, analytics, batched writes) and close pools? Or is every deploy a small crash (B7)? Prove it on scratch: start a job, send SIGTERM to *your* PID, and inspect what's left.
 - **Unhandled rejections and exceptions:** is there a process-level handler that logs and exits cleanly, or does one bad promise take the process down with no log, or keep it running in a broken state?
+
+---
+
+## WD — Work distribution (lives in its own file)
+
+`work-distribution.md` in this folder: whether work is spread evenly over workers, queues and CPU cores, and whether anything sits idle while work waits. Run it whenever the app has a queue, a worker pool or a computing-heavy path.
+
+## VL — Vendor limits and dependent steps (lives in its own file)
+
+`vendor-limits.md` in this folder: whether calls to each vendor stay inside its rate and concurrency limits across all processes, use what is allowed, and let the steps that feed each other keep pace, checked **during a run**. Run it whenever the app calls anything it doesn't own.
 
 ---
 
