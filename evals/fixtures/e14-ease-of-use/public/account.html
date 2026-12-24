@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Your details · Client book</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 0; color: #1f2937; background: #fff; }
+  nav, main { padding: 12px 24px; } nav { border-bottom: 1px solid #d6d3d1; } main { max-width: 560px; }
+  nav a { display: inline-block; padding: 10px 12px; min-height: 24px; }
+  label { display: block; margin: 12px 0 4px; } input { font: inherit; padding: 10px; width: 100%; box-sizing: border-box; min-height: 44px; }
+  button { font: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid #9a3412; background: #9a3412; color: #fff; border-radius: 4px; }
+  button:hover, a:hover { opacity: .9; } button:active { opacity: .8; } :focus-visible { outline: 2px solid #9a3412; }
+  .hint, .err { font-size: 14px; margin: 4px 0; } .err { color: #991b1b; }
+</style></head><body>
+<nav><a href="/">Clients</a> <a href="/account" aria-current="page">Account</a></nav>
+<main>
+  <h1>Your details</h1>
+  <p class="hint">All fields are required.</p>
+  <form id="f" novalidate>
+    <label for="n">Name</label><input id="n" name="name" autocomplete="name" required>
+    <label for="e">Email</label><input id="e" name="email" type="email" autocomplete="email" required aria-describedby="ee"><p id="ee" class="err" role="alert"></p>
+    <p><button>Save details</button></p><p id="done" role="status"></p>
+  </form>
+</main>
+<script>
+  const f = document.getElementById('f'), KEY = 'draft:account'; const err = document.getElementById('ee');
+  try { const d = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in d) if (f.elements[k]) f.elements[k].value = d[k]; } catch {}
+  f.oninput = () => { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(new FormData(f)))); document.getElementById('done').textContent = ''; };
+  f.onsubmit = async (e) => { e.preventDefault(); const email = f.email.value.trim(); err.textContent = '';
+    if (!f.elements.name.value.trim()) return f.elements.name.focus();
+    if (!/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'Enter a full email address, like name@example.com.'; return f.email.focus(); }
+    const r = await fetch('/api/account', { method: 'POST', body: JSON.stringify({ name: f.elements.name.value, email }) }).catch(() => null);
+    if (!r?.ok) { err.textContent = 'Not saved. What you typed is still here: check your connection and press Save details again.'; return; }
+    document.getElementById('done').textContent = `Saved. We'll write to you at ${email}.`; };
+</script></body></html>

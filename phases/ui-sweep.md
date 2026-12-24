@@ -19,7 +19,8 @@ checklist always omits the control you didn't notice. Both are fixed by one inst
 **Install the probe** — `~/.claude/buggie/scripts/ui-probe.js`. Copy it into the app's own static dir (gitignore it)
 and inject a **same-origin `<script src>` tag**, not `eval` — any app with a sane CSP blocks `unsafe-eval`, and the
 tag route needs no exception. A reload wipes `window.__AUDIT`, so re-inject after every navigation. It scopes itself
-to the open drawer/modal if there is one, else the visible view. Twelve checks, each mapping to one standard:
+to the open drawer/modal if there is one, else the visible view. In a headless browser driven by a script, skip the
+copy and pass the file's contents to `page.evaluate`. Each check maps to one standard:
 
 | method | measures | standard |
 |---|---|---|
@@ -37,7 +38,10 @@ to the open drawer/modal if there is one, else the visible view. Twelve checks, 
 | `fit()` | controls whose label wraps, text clipped with no ellipsis, truncation with no way to read the full text, numbers that wrap, mid-word breaks, heading orphans | 2.7h — text fits its slot |
 | `variants()` | per role (button, input, select, tab, badge, card, link, heading, table): distinct computed looks, and the React component behind each | 2.7g — one look per role |
 | `brand()` | untouched browser/framework defaults, colours, radii and fonts outside the brand tokens | 2.7g — nothing unbranded |
-| `qol()` | the measurable quality-of-life gaps (unnamed icon buttons, wrong input types, no autocomplete, forms Enter can't submit, long tables with no pager/search, values with no copy, relative dates with no absolute, destructive actions to verify) | 2.7i |
+| `qol()` | the measurable quality-of-life gaps (unnamed icon buttons, wrong input types, no autocomplete, forms Enter can't submit, long tables with no pager/search, values with no copy, relative dates with no absolute, destructive actions to verify) | 3.5 |
+| `ease()` | the measurable ease-of-use rows: vague labels, disabled with no reason, hover-only actions, raw values and statuses, wrong plurals, unstated rules, rows that are not links, small targets, empty screens with no next step | 3.5 |
+| `nesting()` | dialogs on dialogs, tabs in tabs, third-level menus, boxes in boxes, scroll boxes in scroll boxes, repeated actions; plus `load`, how much one screen asks for at once | 3.5 L |
+| `principles()` | labels nearer the wrong field, headings nearer what came before, heading sizes out of order, colour as the only signal, stretched, blurry or broken pictures, slow responses, fixed bars, right-to-left text laid out left to right, missing share details | 3.6 |
 | `enumerate()` | **every interactive node in document order** | this output *is* the checklist |
 
 **Configure it for the app first.** Set `window.__AUDIT_CONFIG` before injecting: the app's overlay selector, its enhanced-select marker, extra floating layers, and above all `tokens` (brand colours, radii, fonts from the project's design file). Without tokens, `brand()` can still find browser and framework defaults but cannot say what is off-brand.
@@ -193,47 +197,9 @@ Then by hand, for each list and detail surface:
 3. **Wrapping that should happen but doesn't.** Body text, descriptions and error messages **must** wrap. Look for `white-space: nowrap` on long-form text that then overflows (`overflow()` catches it) and for single-line inputs holding long content where a textarea is needed.
 4. **Consistency of the strategy.** The same kind of value must fit the same way everywhere: names truncate with a tooltip in the table **and** in the card **and** in the header. Record the strategy per value type and flag the surfaces that differ.
 
-### 2.7i — Quality of life: the small things people expect without asking (Category: ux)
+### 2.7i — Quality of life (moved)
 
-Users rarely report these, and they are the difference between a tool people tolerate and one they like. Each one is cheap to fix and felt many times a day. Run `__AUDIT.qol()` on every surface for the measurable ones, then **exercise** each behaviour below on the scratch instance and record pass or fail per surface in `MATRIX.md` (the same grid as the Phase 3 capability matrix: surfaces × behaviours, every blank a candidate finding).
-
-**Keyboard and focus**
-- Enter submits single-field forms and dialogs; Esc closes every overlay and returns focus to the control that opened it.
-- Opening a dialog or drawer focuses its first field; closing it restores focus.
-- Common shortcuts exist where the app's users would expect them (`/` or Cmd/Ctrl+K for search, Cmd/Ctrl+Enter to send) and are discoverable (tooltip or menu hint).
-- Tab order follows the visual order (ties to 2.6b).
-
-**Forms**
-- Inputs use the right `type` and `inputmode` (`qol()`: email, tel, url, numeric) so phones show the right keyboard.
-- Personal and address fields carry `autocomplete` so the browser and password managers can fill them.
-- Labels are real labels, not placeholders that disappear while typing.
-- Validation runs at the right moment (on blur or submit, not on every keystroke of a half-typed email) and the message says how to fix it.
-- **Nothing typed is lost**: after a validation error, a server error, an accidental navigation (an unsaved-changes prompt or a saved draft) or a session timeout.
-- Sensible defaults and remembered choices (last-used filter, page size, view, export format).
-- Paste works and is cleaned (a pasted email with spaces or a trailing newline is trimmed).
-
-**Feedback and recovery**
-- Every action acknowledges within about 100ms (pressed state, spinner, optimistic update), and long actions show progress, not a frozen button.
-- Destructive actions offer **undo** (a toast with Undo) or a confirm that names the thing being destroyed. Prefer undo for frequent actions: confirm dialogs train people to click "Yes" without reading. (`qol()` lists each destructive control; click it on scratch.)
-- Errors say what happened and what to do next, and offer a retry where retrying makes sense.
-- Success states say what changed ("Invited 3 people"), not just "Success".
-
-**Lists and data**
-- Long lists have search, sort and filters, and **the state lives in the URL** so refresh, back and sharing keep it.
-- Pagination remembers page size; going back from a detail view returns to the same page and scroll position.
-- Empty states explain why it's empty and offer the next action; a filtered-to-empty state offers "clear filters".
-- Counts are visible ("124 contacts") and stay correct after edits.
-- Bulk actions exist wherever people act on many rows, with select-all-matching (not just the visible page).
-- IDs, emails, URLs, API keys and codes have a one-click **copy** (`qol()` finds them), with a "Copied" acknowledgement.
-- Relative dates ("3 days ago") show the absolute date and time on hover, and absolute ones show the time zone where it matters.
-
-**Navigation and continuity**
-- Deep links work for every meaningful state (an open record, a tab, a filter).
-- Back goes back, through the real path taken.
-- Work in one tab is reflected in another, or at least not silently overwritten (ties to Phase 1.6 C3).
-- Long-running work continues in the background, and the user is told when it finishes.
-
-**Severity.** Lost user input is HIGH. A missing undo or confirm on a destructive action is MEDIUM (HIGH when it destroys many records). Most of the rest is LOW, grouped per behaviour with the list of surfaces: "No copy affordance on IDs: 7 surfaces".
+Now Phase 3.5, in `ease-of-use.md`, owned by `usability-tester`. `ux-auditor` does not run it.
 
 ### 2.7f — Fix & propose (only when --fix; otherwise report)
 - Propose/apply fixes **only using components and tokens that exist in this project** (found in 0a). If a needed shared component doesn't exist, say so — never invent or import one from another repo (no hardcoded `Pagination`/`stickyUnderTabs()`).

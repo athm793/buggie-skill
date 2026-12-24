@@ -21,7 +21,7 @@ You are read-only: no Edit, no Write, Bash for inspection only.
 8. **Unchecked promises.** Every promise in `.buggie/promises.json` should appear in some `promises_checked` as kept or broken. List the ones still `unchecked`, worst first: money, permissions, deletion and "all/every" promises outrank the rest.
 9. **Untraced journeys.** Each journey should have a flow-tracer COVERAGE with `result: completed-live`. `traced-statically` on an app that has a scratch instance is a gap; so is `blocked` without a specific blocker.
 10. **Nothing executed.** If every agent's `executed` list is empty on an app that can run, that alone is a HIGH gap.
-11. **Production phases skipped.** If the repo has jobs, crons, queues, outbound integrations or a provider waterfall and no `reliability-engineer` runtime map covers each one; if it's deployed and no `platform-engineer` ran; if it calls a language model and no `ai-engineer` inventory exists; if it holds more than one customer's data and no two-tenant drill ran; if it has a UI with a shared component layer and no `design-system-auditor` ran — each is a HIGH gap. Check every runtime-map entry has its questions answered, not just listed.
+11. **Production phases skipped.** If the repo has jobs, crons, queues, outbound integrations or a provider waterfall and no `reliability-engineer` runtime map covers each one; if it's deployed and no `platform-engineer` ran; if it calls a language model and no `ai-engineer` inventory exists; if it holds more than one customer's data and no two-tenant drill ran; if it has a UI with a shared component layer and no `design-system-auditor` ran; if it has a bootable UI and no `usability-tester` returned an `effort_budget` or no `product-designer` returned a `principles` scorecard and an `environments` list — each is a HIGH gap. Check every runtime-map entry has its questions answered, not just listed.
 
 ## Method
 
@@ -40,7 +40,7 @@ Return **only** this JSON object — no prose, no markdown fence. Your final mes
     "what": "specific path, route, or claim that was never inspected",
     "why_it_matters": "the risk of leaving it uncovered",
     "risk": "HIGH|MEDIUM|LOW",
-    "assign_to": "security-engineer|backend-architect|data-engineer|frontend-developer|ux-auditor|accessibility-engineer|performance-engineer|code-reviewer|technical-writer|product-manager|flow-tracer|variant-hunter|reliability-engineer|platform-engineer|ai-engineer|design-system-auditor",
+    "assign_to": "security-engineer|backend-architect|data-engineer|frontend-developer|ux-auditor|accessibility-engineer|performance-engineer|code-reviewer|technical-writer|product-manager|flow-tracer|variant-hunter|reliability-engineer|platform-engineer|ai-engineer|design-system-auditor|usability-tester|product-designer",
     "brief": "the exact instruction for the next agent, with its file set"
   }],
   "distrusted_empties": [{ "agent": "name", "area": "what it covered", "why": "why the empty result is not credible" }],

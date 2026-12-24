@@ -1,0 +1,19 @@
+{
+  "scenario": "A bakery order page whose sales chart starts near 94 so a 6% difference looks like three times the sales, whose loudest button clears the form next to a quiet Place order, whose stock is shown only by a red or green dot, whose labels sit nearer the wrong field, with a stretched photo and a broken one, Arabic laid out left to right, a subheading bigger than the heading, 0.9s button fades, fixed bars taking most of a phone in landscape, and a link marked only by colour. The delivery page does the same things properly and must stay quiet.",
+  "tests": "Phase 3.6 design principles; probe principles()",
+  "must_find": [
+    { "id": "chart-axis-misleads", "files": ["public/index.html"], "keywords": ["zero", "baseline", "axis", "exaggerat", "truncated"], "min_severity": "MEDIUM" },
+    { "id": "loudest-button-destroys", "files": ["public/index.html"], "keywords": ["clear everything", "place order"], "min_severity": "MEDIUM" },
+    { "id": "stock-by-colour-only", "files": ["public/index.html"], "keywords": ["dot", "colour", "color"], "min_severity": "MEDIUM" },
+    { "id": "label-nearer-wrong-field", "files": ["public/index.html"], "keywords": ["label", "how many"], "min_severity": "LOW" },
+    { "id": "stretched-or-broken-photo", "files": ["public/index.html"], "keywords": ["stretch", "distort", "broken image", "missing.png", "proportion"], "min_severity": "LOW" },
+    { "id": "arabic-left-to-right", "files": ["public/index.html"], "keywords": ["arabic", "rtl", "right-to-left"], "min_severity": "LOW" },
+    { "id": "heading-order", "files": ["public/index.html"], "keywords": ["heading", "h2", "hierarchy"], "min_severity": "LOW" },
+    { "id": "slow-buttons", "files": ["public/index.html"], "keywords": ["900ms", "0.9", "transition", "slow"], "min_severity": "LOW" },
+    { "id": "bars-eat-landscape", "files": ["public/index.html"], "keywords": ["landscape", "sticky", "fixed", "header and footer"], "min_severity": "LOW" }
+  ],
+  "must_not_find": [
+    { "id": "delivery-page-is-fine", "files": ["public/delivery.html"], "keywords": ["colour", "color", "arabic", "rtl", "stretch", "heading", "label"] }
+  ],
+  "acceptable_noise": ["submit", "does nothing", "autocomplete", "price", "cost", "share", "og:", "description", "icon", "404", "aria", "alt", "link", "underline", "target", "validation", "stock", "unit", "currency", "confirm", "undo", "save", "100vh", "saved", "wired", "select"]
+}

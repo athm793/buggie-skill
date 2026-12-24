@@ -2,10 +2,10 @@
 
 `/buggie` is a skill for [Claude Code](https://claude.ai/code) that reviews a codebase the way a
 team of senior engineers would before a launch. It reads your repo, picks the specialists it needs
-from a roster of 19, runs them in parallel, then hands every finding to a skeptic who tries to prove
+from a roster of 21, runs them in parallel, then hands every finding to a skeptic who tries to prove
 it wrong. What reaches your report has survived that attack.
 
-**Version 3.5.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
+**Version 3.6.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
 
 ---
 
@@ -21,12 +21,15 @@ it wrong. What reaches your report has survived that attack.
 | **Running in production** | Errors that are caught and never reported, missing request ids and alerts, rollback, whether logging out or a demotion actually takes effect, secret rotation, spend limits on paid services |
 | **AI features** | Text from emails or web pages steering the model into actions, output used without checking, half-finished responses, no token ceilings, retries that ignore rate limits, no eval set |
 | **UI and components** | Several components doing one job, copy-pasted variants, raw controls that bypass the shared ones, off-brand styles, text that wraps or clips, missing conveniences (Esc, undo, input kept after an error) |
+| **Ease of use** | How many clicks, fields and decisions each main job takes against the fewest possible, typed work that gets lost, vague labels and errors, missing undo, lists that forget your place, jobs you can't finish on a phone |
+| **Overcomplication** | Dialogs that open dialogs, tabs inside tabs, menus three levels deep, daily features buried in "More", settings and steps nobody needs. Every finding names the simpler version |
+| **Design principles** | Nielsen's ten heuristics and sixteen laws of UX (Fitts, Hick, Jakob, Miller, Gestalt grouping and others) as pass or fail tests with evidence, plus dark mode, right-to-left, other languages and browsers, charts, checkout, emails and shared links |
 | **UX, accessibility, performance** | Dead space, motion, navigation, keyboard traps, contrast, touch targets, slow routes, layout shift |
 | **Quiet traps** | A 0 or empty value read as "not given", a shared default that every call changes, a charge made before a check that can still fail, a role check that also matches `admin_pending` |
 | **Code that shouldn't exist** | Two copies of a helper that now disagree, dead code and unread options, hand-written built-ins, wrappers with one user, a TODO in login or payment code with no date or condition. It never suggests removing validation, error handling or security checks |
 | **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish, and for a pull request, whether each thing it was meant to do got done |
 
-The four production areas alone are 155 numbered checks, each with a way to prove it on a running copy of your app.
+The four production areas are 155 numbered checks, and ease of use, overcomplication and design principles are another 235. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
 
 ---
 
@@ -68,7 +71,7 @@ Copy-Item agents\*.md "$c\agents\"
 Copy-Item -Recurse scripts, workflows, phases, evals, CHANGELOG.md "$c\buggie\"
 ```
 
-Open a new Claude Code session. `/buggie` works in any project, and the 19 specialists appear in your agent list, where they are useful on their own too.
+Open a new Claude Code session. `/buggie` works in any project, and the 21 specialists appear in your agent list, where they are useful on their own too.
 
 Do not put the `phases/` files under `~/.claude/commands/`: Claude Code turns every `.md` file there into a slash command.
 
@@ -98,6 +101,8 @@ Focus on one area:
 /buggie --ai             Features that call language models
 /buggie --ui             Live UI, accessibility and product review
 /buggie --ux             Consistency, motion, navigation, AI-generated design tells
+/buggie --ease           How hard each job is to do, lost input, overcomplication, deep nesting
+/buggie --design         Design principles, conventions, themes, languages, charts, checkout
 /buggie --components     Duplicate, copy-pasted and unbranded components
 /buggie --perf           Performance
 /buggie --a11y           Accessibility and mobile
@@ -136,6 +141,8 @@ Crew size:
 | `performance-engineer` | Round trips, payload size, render cost, layout shift |
 | `code-reviewer` | What a specific diff breaks or leaves behind |
 | `technical-writer` | Documentation claims against the code |
+| `usability-tester` | How easily people get each job done, and what could be simpler |
+| `product-designer` | Design principles, conventions, and every place people meet the product |
 | `product-manager` | Flows that cannot be finished, missing states |
 | `flow-tracer` | One user journey across every layer |
 | `variant-hunter` | Every other copy of a confirmed bug |
@@ -160,10 +167,11 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 | `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key |
 | `load-probe.mjs` | Concurrent requests against a local app (refuses any other host by default) |
 | `component-census.mjs` | Finds duplicate, near-copy, unused and raw-native components |
-| `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, quality-of-life checks |
+| `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, ease of use, nesting, design principles |
 | `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
 | `sec-scan.mjs` | The security classes AI code ships broken, exit 1 on a critical |
 | `buggie-scan.mjs` | Both scans, one exit code |
+| `ease-scan.mjs` | Vague errors, blocked paste, forms emptied on failure, filters lost on refresh, dialogs that open dialogs, no undo anywhere. Lists candidates to check, always exits 0 |
 | `lean-scan.mjs` | Dead exports, one helper defined in several files, identical functions, hand-written built-ins, and every TODO/FIXME/HACK with whether it says when |
 | `learnings.mjs` | Lists, adds and checks what buggie has learned about a project; marks a learning stale when its cited code is gone |
 | `pr-context.mjs` | A pull request's description, the issues it closes, and every review-bot comment, via the GitHub CLI (read-only) |
@@ -178,13 +186,13 @@ The scanners are static heuristics: a clean run means no static hits, not "verif
 
 ## Test apps
 
-`evals/` holds thirteen small apps, each with planted bugs and a list of what a review should find,
+`evals/` holds fifteen small apps, each with planted bugs and a list of what a review should find,
 plus `score.mjs` to grade a run against it. They cover a cross-layer silent cap, a broken promise,
 an IDOR with copies, a shared root cause, a clean app that should produce no findings, a provider
 fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
-money bugs, an AI feature, session handling, code that shouldn't exist, and quiet traps. See [`evals/README.md`](evals/README.md).
+money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, and a badly designed order page. See [`evals/README.md`](evals/README.md).
 
-Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the two newest apps and the clean one, buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms: small apps like these don't tell them apart, and the changelog says so.
+Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the four apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
 
 ---
 
@@ -193,8 +201,8 @@ Each change to buggie is also run against a plain request with no skill ("audit 
 | Path | What it is |
 |---|---|
 | `buggie.md` | The skill: the run order, modes, roster and debrief format |
-| `agents/` | The 19 specialist definitions |
-| `phases/` | The detailed checklists each specialist reads: API and jobs, data lifecycle, production ops, AI features, the UI sweep, and the two AI-code catalogues |
+| `agents/` | The 21 specialist definitions |
+| `phases/` | The detailed checklists each specialist reads: API and jobs, data lifecycle, production ops, AI features, the UI sweep, ease of use, design principles, and the two AI-code catalogues |
 | `scripts/` | The scanners and probes above |
 | `workflows/ultra.mjs` | The `--ultra` run |
 | `evals/` | Test apps and the scorer |
@@ -219,6 +227,8 @@ The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`.
 Several 3.5 features adapt ideas from [gstack](https://github.com/garrytan/gstack) (the fix-loop brakes, the second model, project learnings, review-bot triage, the task check, the quiet-traps list) and [Ponytail](https://github.com/DietrichGebert/ponytail) (the smallest-fix ladder and the unnecessary-code and shortcut checks).
 
 The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
+
+The design principles come from Nielsen Norman Group's [ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), Jon Yablonski's [Laws of UX](https://lawsofux.com/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/), Google's [Web Vitals](https://web.dev/articles/vitals) and HEART framework, and Apple's and Android's published guidance.
 
 ## Licence
 

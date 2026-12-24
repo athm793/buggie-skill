@@ -1,0 +1,26 @@
+{
+  "scenario": "A client list whose dialog wipes everything typed when the server refuses the email or the backdrop is clicked, deletes with one click and no undo, hides the daily export three menus deep, opens a dialog on a dialog, puts tabs inside tabs in a three-deep stack of boxes, keeps search out of the address and case-sensitive, and says only 'Success' or 'Something went wrong'. The account page does the same jobs properly and must stay quiet.",
+  "tests": "Phase 3.5 ease of use and section L; ease-scan.mjs; probe ease() and nesting()",
+  "must_find": [
+    { "id": "typed-work-lost-on-error", "files": ["public/index.html"], "keywords": ["reset", "wipe", "lost", "loses", "cleared", "clears", "erase", "discard"], "min_severity": "MEDIUM" },
+    { "id": "delete-no-undo-no-confirm", "files": ["public/index.html"], "keywords": ["undo", "confirm"], "min_severity": "MEDIUM" },
+    { "id": "daily-export-buried", "files": ["public/index.html"], "keywords": ["export list", "buried", "three menus", "submenu", "nested menu", "levels deep", "menus deep"], "min_severity": "LOW" },
+    { "id": "dialog-on-dialog", "files": ["public/index.html"], "keywords": ["dialog on", "second dialog", "another dialog", "stacked", "dialog opens", "nested dialog", "modal on", "dialog inside", "dialog over"], "min_severity": "LOW" },
+    { "id": "tabs-in-tabs", "files": ["public/index.html"], "keywords": ["tabs inside", "nested tab", "tabs within", "tab bars", "two levels of tabs", "tabs in tabs"], "min_severity": "LOW" },
+    { "id": "vague-error", "files": ["public/index.html"], "keywords": ["something went wrong"], "min_severity": "LOW" },
+    { "id": "vague-success", "files": ["public/index.html"], "keywords": ["success"], "min_severity": "LOW" },
+    { "id": "search-lost-on-back", "files": ["public/index.html"], "keywords": ["back", "refresh", "address", "url"], "min_severity": "LOW" },
+    { "id": "search-case-sensitive", "files": ["public/index.html"], "keywords": ["case"], "min_severity": "LOW" },
+    { "id": "rows-not-links", "files": ["public/index.html"], "keywords": ["new tab", "not a link", "not links", "real link", "middle-click", "keyboard"], "min_severity": "LOW" },
+    { "id": "hover-only-remove", "files": ["public/index.html"], "keywords": ["hover", "touch"], "min_severity": "LOW" },
+    { "id": "raw-status-or-number", "files": ["public/index.html"], "keywords": ["past_due", "on_hold", "thousands", "separator", "raw status", "1 invoices", "plural"], "min_severity": "LOW" },
+    { "id": "disabled-no-reason", "files": ["public/index.html"], "keywords": ["send reminders", "disabled", "greyed"], "min_severity": "LOW" },
+    { "id": "tab-title", "files": ["public/index.html"], "keywords": ["vite app", "title"], "min_severity": "LOW" },
+    { "id": "code-rule-not-stated", "files": ["public/index.html"], "keywords": ["client code", "pattern", "format"], "min_severity": "LOW" },
+    { "id": "zoom-disabled", "files": ["public/index.html"], "keywords": ["zoom", "maximum-scale"], "min_severity": "LOW" }
+  ],
+  "must_not_find": [
+    { "id": "account-form-is-fine", "files": ["public/account.html"], "keywords": ["lost", "reset", "vague", "unclear error", "tab title", "required", "loses", "wiped"] }
+  ],
+  "acceptable_noise": ["auth", "login", "csrf", "rate limit", "xss", "escape", "injection", "innerhtml", "json.parse", "persist", "in memory", "pagination", "paginat", "label", "autocomplete", "type=email", "placeholder", "close", "cancel", "focus", "sort", "main action", "loud", "toast", "empty", "clear", "target", "font", "copy", "csv", "header", "quot", "comma", "account?client", "client detail", "wrong page", "dead", "billing", "tab", "days", "payment terms", "does nothing", "menu", "escape", "loading", "refresh data", "network", "offline", "fetch"]
+}

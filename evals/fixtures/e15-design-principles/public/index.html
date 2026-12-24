@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Order bread · Bakery</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 0; color: #292524; background: #fff; }
+  header { position: sticky; top: 0; height: 130px; background: #fafaf9; border-bottom: 1px solid #d6d3d1; } footer { position: fixed; bottom: 0; left: 0; right: 0; height: 110px; background: #fafaf9; border-top: 1px solid #d6d3d1; }
+  main { padding: 16px 24px 140px; max-width: 640px; min-height: 100vh; } h1 { font-size: 20px; } h2 { font-size: 28px; margin: 4px 0 40px; }
+  label { display: block; margin: 2px 0 22px; } input { display: block; font: inherit; padding: 8px; width: 280px; margin: 0; }
+  a { color: #9a3412; text-decoration: none; } .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+  button { font: inherit; padding: 10px 16px; border: 1px solid #a8a29e; background: #fff; transition: background 900ms; } button:hover { background: #f5f5f4; } button:active { background: #e7e5e4; } :focus-visible { outline: 2px solid #9a3412; }
+  .danger { background: #9a3412; color: #fff; }
+</style></head><body>
+<header><p>Bakery</p></header>
+<main>
+  <h1>Order bread</h1>
+  <p>Loaves are baked every morning at six. If you need one sliced, <a href="/delivery">tell us in the delivery notes</a> before you order.</p>
+  <h2>Sales this week</h2>
+  <svg width="320" height="120" role="img" aria-label="Bar chart of sales"><rect x="20" y="70" width="60" height="30" fill="#9a3412"/><rect x="110" y="10" width="60" height="90" fill="#9a3412"/><text x="20" y="116" font-size="12">Rye 96</text><text x="110" y="116" font-size="12">Wheat 102</text><text x="230" y="100" font-size="12">94</text></svg>
+  <img src="/bread.png" alt="Rye loaf" width="360" height="120"><img src="/missing.png" alt="Wheat loaf" width="60" height="60">
+  <table><thead><tr><th>Loaf</th><th>Stock</th></tr></thead><tbody><tr><td>Rye</td><td><span class="dot" style="background:#dc2626"></span></td></tr><tr><td>Wheat</td><td><span class="dot" style="background:#16a34a"></span></td></tr></tbody></table>
+  <p>الخبز طازج كل صباح ويمكنك الطلب قبل الساعة السادسة</p>
+  <form><label for="l">Loaf</label><input id="l"><label for="q" style="margin:4px 0 22px">How many</label><input id="q" inputmode="numeric">
+  <p><button type="button">Place order</button> <button type="reset" class="danger">Clear everything</button></p></form>
+</main>
+<footer><p>Open every day</p></footer>
+</body></html>

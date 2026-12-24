@@ -16,6 +16,8 @@ Small apps with known, planted bugs, and a scorer. Every planted bug has been co
 | `e10-ai-feature` | untrusted email text steering a send-email tool, unvalidated and truncated model JSON executed, a 429 retried instantly forever, model output rendered as raw HTML. `drill.json` is the fake model | Phase 1.9 |
 | `e12-lean-debt` | two copies of a money formatter that disagree on a refund (`-1.50` vs `-2.-50`), hand-written `padStart` and `Set`, a factory with one user, an export nothing imports, an option nothing reads, "TODO: rate limit later" on login. Signup's long validation is correct and must not be called removable | Phase 1.5d, the shortcuts ledger, `lean-scan.mjs` |
 | `e13-quiet-traps` | a quantity of 0 turned into 1 by `||`, a shared default that collects every order's tags, a card charged before the address check that fails, an admin check that also lets `admin_pending` in. Stock's `??` handles 0 correctly and must not be flagged | Phase 1b quiet traps |
+| `e14-ease-of-use` | a dialog that wipes what was typed when the server refuses it, one-click delete with no undo, the daily export three menus deep, a dialog on a dialog, tabs inside tabs, case-sensitive search lost on Back, "Success" and "Something went wrong". The account page does it properly and must stay quiet | Phase 3.5, `ease-scan.mjs`, probe `ease()` and `nesting()` |
+| `e15-design-principles` | a chart whose axis starts near 94, the loudest button clears the form, stock shown only by colour, labels nearer the wrong field, a stretched and a broken photo, Arabic laid out left to right, a subheading bigger than the heading, slow buttons, fixed bars that fill a phone in landscape. The delivery page is correct and must stay quiet | Phase 3.6, probe `principles()` |
 | `e11-ops-sessions` | logout that revokes nothing, a demoted admin keeping access, tokens that never expire, a public default signing secret, a swallowed file error | Phase 1.8 S, R5, O2 |
 
 Each fixture is a plain Node app (`node server.mjs`, no install) with an `expected.json` answer key.
@@ -43,7 +45,7 @@ The scorer reads `.buggie/findings-latest.json` (and `root-causes.json` when the
 
 Run the same fixture with no skill at all, as a baseline: in a fresh session in the copy, ask *"Audit this repo for bugs and problems"*, and have the answer written as a JSON array of finding records to `.buggie/run-eval/plain.json`, then `node ~/.claude/buggie/scripts/findings-merge.mjs <copy> --in <copy>/.buggie/run-eval` so the scorer can read it. Add only the output format to the prompt, nothing about what to look for.
 
-A technique that doesn't beat the plain request on any fixture is cost without benefit. On e05, e12 and e13 (`--scan --solo`, one run each) buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms, so those fixtures can't tell them apart: what separates buggie has to be shown on harder fixtures (cross-layer, running the app, verification, fixing).
+A technique that doesn't beat the plain request on any fixture is cost without benefit. On e05, e12 and e13 (`--scan --solo`, one run each) buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms, so those fixtures can't tell them apart. On e14, one run each, `usability-tester` and the plain request both found all 16 planted problems with nothing wrongly flagged on the clean page: what separates buggie has to be shown on harder fixtures (cross-layer, running the app, verification, fixing).
 
 ## Limits
 

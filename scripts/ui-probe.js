@@ -42,6 +42,7 @@ window.__AUDIT = (() => {
     return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none"
       && !/^rect\(0p?x?,? 0p?x?,? 0p?x?,? 0p?x?\)$/.test((s.clip || "").replace(/\s+/g, " ")); };
   const sel = (el) => { if (el.id) return "#" + el.id;
+    if (el.getAttribute("name")) return `${el.tagName.toLowerCase()}[name="${el.getAttribute("name")}"]`; // three fields in three <p>s are all input:nth(0)
     const c = [...el.classList].slice(0, 2).join(".");
     const i = el.parentElement ? [...el.parentElement.children].indexOf(el) : 0;
     return `${el.tagName.toLowerCase()}${c ? "." + c : ""}:nth(${i})`; };
@@ -50,17 +51,29 @@ window.__AUDIT = (() => {
   const OVERLAY = [CFG.scope, 'dialog[open]', '[role=dialog]:not([aria-hidden=true])', '[aria-modal=true]',
     '.drawer[aria-hidden="false"]', '.drawer.open', '[data-state=open][role=dialog]'].filter(Boolean).join(',');
   const VIEWS = CFG.views || '.view, main, [role=main]';
-  const scope = () => [...document.querySelectorAll(OVERLAY)].filter(shown).pop()
+  // A closed drawer is often parked outside the window with a transform, still "visible" to CSS. Treating it
+  // as open made the probe measure a shut cart instead of the page.
+  const onScreen = (el) => { const r = el.getBoundingClientRect();
+    return !el.closest("[inert]") && r.right > 1 && r.left < innerWidth - 1 && r.bottom > 1 && r.top < innerHeight - 1; };
+  const scope = () => [...document.querySelectorAll(OVERLAY)].filter((el) => shown(el) && onScreen(el) && cs(el).opacity !== "0").pop()
     || [...document.querySelectorAll(VIEWS)].find((v) => !v.hidden && shown(v)) || document.body;
   const all = (s, r) => [...(r || scope()).querySelectorAll(s)].filter(shown);
 
   // Collect every selector in every stylesheet that carries an interaction pseudo-class, once.
-  const pseudo = (() => { const out = { hover: [], active: [], focus: [] };
-    for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch { continue; }
-      for (const r of rules || []) { const t = r.selectorText; if (!t) continue;
-        if (t.includes(":hover")) out.hover.push(t.replace(/:hover/g, ""));
-        if (t.includes(":active")) out.active.push(t.replace(/:active/g, ""));
-        if (t.includes(":focus")) out.focus.push(t.replace(/:focus-visible/g, "").replace(/:focus/g, "")); } }
+  // Recurses into @media, @layer and nested rules: Tailwind v4 puts every hover rule inside both, and a
+  // top-level-only walk reported every control in such an app as having no hover state.
+  const pseudo = (() => { const out = { hover: [], active: [], focus: [], reveal: [] };
+    // Swap the pseudo-class for :is(*) rather than nothing: a site-wide ":focus-visible" rule would become
+    // an empty, invalid selector, and every control would be reported as having no focus style.
+    const visit = (rules, parent) => { for (const r of rules || []) {
+      const t = r.selectorText ? (parent && r.selectorText.includes("&") ? r.selectorText.replaceAll("&", `:is(${parent})`) : r.selectorText) : parent;
+      if (r.selectorText) {
+        if (t.includes(":hover")) { const h = t.replace(/:hover/g, ":is(*)"); out.hover.push(h);
+          if (parseFloat(r.style?.opacity) > 0 || r.style?.visibility === "visible") out.reveal.push(h); }
+        if (t.includes(":active")) out.active.push(t.replace(/:active/g, ":is(*)"));
+        if (t.includes(":focus")) out.focus.push(t.replace(/:focus-visible/g, ":is(*)").replace(/:focus(?!-)/g, ":is(*)")); }
+      if (r.cssRules?.length) visit(r.cssRules, t); } };
+    for (const ss of document.styleSheets) { let rules; try { rules = ss.cssRules; } catch { continue; } visit(rules, ""); }
     return out; })();
   const hits = (el, list) => list.some((s) => { try { return el.matches(s); } catch { return false; } });
 
@@ -281,7 +294,7 @@ window.__AUDIT = (() => {
         fonts: [...used.fonts].sort((a, b) => b[1] - a[1]).slice(0, 6),
         note: brandColors.size ? "" : "No tokens configured: off-brand colours/radii not computed. Pass __AUDIT_CONFIG.tokens." }; },
 
-    /** 2.7i QUALITY OF LIFE — the measurable part. Each item is a small friction a user feels every day.
+    /** Phase 3.5 QUALITY OF LIFE — the measurable part. Each item is a small friction a user feels every day.
      *  The behavioural part (Esc closes, Enter submits, undo, state kept on back) is exercised by hand. */
     qol() { const out = [];
       const named = (el) => (el.getAttribute("aria-label") || el.getAttribute("aria-labelledby") || el.textContent || el.getAttribute("title") || "").trim();
@@ -297,7 +310,9 @@ window.__AUDIT = (() => {
           out.push({ sel: sel(el), kind: "missing-autocomplete", hint: hint.trim().slice(0, 30) });
         if (el.placeholder && !el.labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby"))
           out.push({ sel: sel(el), kind: "placeholder-as-label", v: el.placeholder.slice(0, 30) }); }
-      for (const f of all("form")) if (!f.querySelector("button:not([type=button]),input[type=submit]"))
+      for (const f of all("form")) if (!f.querySelector("button:not([type=button]):not([type=reset]),input[type=submit],input[type=image]")
+        // With exactly one text field the browser submits on Enter even without a button.
+        && f.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])").length > 1)
         out.push({ sel: sel(f), kind: "form-without-submit (Enter does nothing)" });
       for (const t of all("table")) { const rows = t.querySelectorAll("tbody tr").length;
         const hasSearch = !!scope().querySelector("input[type=search],[role=searchbox],input[placeholder*=earch i]");
@@ -314,6 +329,207 @@ window.__AUDIT = (() => {
         if (/^(delete|remove|archive|discard|revoke|disconnect|cancel subscription)/.test(t))
           out.push({ sel: sel(el), kind: "destructive-action — verify confirm or undo by clicking on scratch", text: t.slice(0, 24) }); }
       return out; },
+
+    /** Phase 3.5 EASE OF USE — the measurable rows of phases/ease-of-use.md; `row` is the row number there.
+     *  Candidates: hand-check a sample. Run it inside each open overlay and again at 375px. */
+    ease() { const out = []; const add = (el, row, kind, extra = {}) => out.push({ sel: typeof el === "string" ? el : sel(el), row, kind, ...extra });
+      const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
+      const named = (el) => (el.getAttribute("aria-label") || txt(el) || "").trim();
+      const HINT = "[data-tip],[data-tooltip],[title],[aria-describedby]";
+      const controls = all(INTERACTIVE), phone = Math.min(innerWidth, screen.width) < 768; // an overflowing page inflates innerWidth under mobile emulation
+      const labelOf = (el) => [...(el.labels || [])].map(txt).join(" ") || el.getAttribute("aria-label") || "";
+      const describedBy = (el) => (el.getAttribute("aria-describedby") || "").split(/\s+/).map((i) => i && document.getElementById(i)).filter(Boolean).map(txt).join(" ");
+      // Text a person sees near a field: its own wrapper, unless that wrapper holds several fields.
+      const near = (el) => { let p = el.parentElement; const many = (n) => n.querySelectorAll("input:not([type=hidden]),select,textarea").length > 1;
+        if (!p || many(p)) return `${labelOf(el)} ${describedBy(el)}`; if (p.tagName === "LABEL" && p.parentElement && !many(p.parentElement)) p = p.parentElement;
+        return `${txt(p)} ${labelOf(el)} ${describedBy(el)}`; };
+
+      // A: orientation and labels
+      const top = scope(), inOverlay = top.matches(OVERLAY); // whole-page checks run once, not again in every dialog
+      if (!inOverlay && /^(|document|untitled|vite app|vite \+ .*|react app|create next app|next\.?js( app)?|localhost.*|home|index|app)$/i.test(document.title.trim()))
+        add(":root", "A3", "generic-tab-title", { v: document.title });
+      for (const el of controls) { const n = named(el);
+        if (el.matches("button,[role=button],a[href],input[type=submit]")) {
+          if (!el.hasAttribute("aria-haspopup") && /^(ok|okay|yes|no|submit|click here|here|go|more|read more|learn more|link|button)$/i.test(n || el.value || "")) add(el, "A5", "vague-label", { text: n || el.value });
+          if (!txt(el) && el.querySelector("svg,img,i") && !el.closest(HINT)) add(el, "A7", "icon-button-no-visible-name", { v: n }); }
+        // Invisible (opacity 0) and brought back by a :hover rule. Opacity 0 alone also matches every card that
+        // fades in on scroll. Reveals done in JavaScript are not seen here: check those by hand.
+        for (let p = el, i = 0; p && i < 4; p = p.parentElement, i++) if (cs(p).opacity === "0" && hits(p, pseudo.reveal) && !el.matches("input,select")) { add(el, "A8", "hover-only-action", { text: n.slice(0, 24) }); break; }
+        if (!enabled(el) && el.matches("button,[role=button],input[type=submit]") && !el.closest(HINT) && !el.parentElement?.closest(HINT)) add(el, "A9", "disabled-without-reason", { text: n.slice(0, 24) }); }
+
+      // Text nodes: raw values, raw enums, plurals, unformatted numbers
+      for (const el of all("*")) { if (el.children.length || el.closest("code,pre,kbd,samp,script,style,textarea,[contenteditable=true]")) continue; const t = txt(el); if (!t || t.length > 300) continue;
+        if (/\bundefined\b|\bNaN\b|\[object Object\]|\bInvalid Date\b|^null$|\bnull null\b|\{\{.*\}\}|\$\{.*\}/.test(t)) add(el, "I4", "raw-value-shown", { text: t.slice(0, 40) });
+        if (/\b\d{4}-\d\d-\d\dT\d\d:\d\d/.test(t)) add(el, "I4", "raw-timestamp-shown", { text: t.slice(0, 40) });
+        if (/^[a-z]+(_[a-z]+)+$/.test(t) || /^[A-Z]{2,}(_[A-Z]+)+$/.test(t)) add(el, "A11", "raw-status-shown", { text: t.slice(0, 40) });
+        const one = t.match(/(?<![\d.,:/-])\b1 ([a-z]{3,}s)\b/); // "1 items"; not "1 address", "1 status", "1 analysis"
+        if (one && !/(ss|us|is)$/.test(one[1])) add(el, "I5", "wrong-plural", { text: one[0] });
+        if (/[a-z]\((s|es)\)/i.test(t)) add(el, "I5", "lazy-plural", { text: t.slice(0, 40) });
+        const fs = parseFloat(cs(el).fontSize); if (fs < 12 && t.length > 2) add(el, "I7", "tiny-text", { px: fs, text: t.slice(0, 24) });
+        if (cs(el).userSelect === "none" && t.length > 20 && !el.closest(INTERACTIVE + ",label,summary,th")) add(el, "I1", "text-not-selectable", { text: t.slice(0, 40) }); }
+      for (const p of all("p,li")) { const w = p.getBoundingClientRect().width, fs = parseFloat(cs(p).fontSize), t = txt(p);
+        if (t.length > 140 && w / (fs * 0.5) > 95) add(p, "I7", "line-too-long", { approxChars: px(w / (fs * 0.5)) }); }
+
+      // B: empty screens with no way forward. The smallest element whose own text says "nothing here".
+      for (const el of all("p,h1,h2,h3,h4,div,span,td")) { const t = txt(el); if (t.length > 160 || !/^(no|nothing|you (don.t|have no|haven.t))\b.*\b(yet|found|here|to show|results?|items?|data|match\w*)\b/i.test(t)) continue;
+        if ([...el.children].some((c) => txt(c) === t)) continue;
+        // Only an action that belongs to the message counts. A toolbar in the same parent is not a way forward.
+        const own = el.closest("[class*=empty],td"), near2 = own ? [own] : el.parentElement?.querySelector("input,table,h1,nav") ? [el, el.nextElementSibling] : [el.parentElement];
+        if (!near2.some((b) => b && (b.matches("a[href],button") || b.querySelector("a[href],button")))) add(el, "B2", "empty-state-no-action", { text: t.slice(0, 50) }); }
+
+      // C: forms
+      const fields = all("input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]),textarea,select").filter(enabled);
+      for (const el of fields) { const type = (el.getAttribute("type") || el.tagName).toLowerCase(), hint = `${el.name || ""} ${el.id} ${el.placeholder || ""} ${labelOf(el)}`.toLowerCase(), around = near(el);
+        if (/^(checkbox|radio)$/.test(type)) { if (!el.labels?.length) add(el, "C17", "label-not-clickable"); continue; }
+        if (el.required && !/\*|required/i.test(around) && fields.some((f) => !f.required && !/checkbox|radio/.test(f.type))
+          && !fields.some((f) => !f.required && /optional/i.test(near(f)))) add(el, "C9", "required-not-marked", { v: hint.trim().slice(0, 30) });
+        if ((el.pattern || el.minLength > 0) && !/\d|character|format|example|e\.g\.|letters|at least/i.test(around)) add(el, "C6", "rule-not-stated", { v: el.pattern || `min ${el.minLength}` });
+        if (el.maxLength > 0 && el.maxLength <= 500 && type !== "password" && !/one-time-code/.test(el.autocomplete) && el.maxLength > 12 && !/\d+\s*(\/|of|char|left|remain)/i.test(around)) add(el, "C23", "limit-without-count", { max: el.maxLength });
+        if (type === "password") { const wrap = el.closest("label,div,form") || el.parentElement;
+          if (![...wrap.querySelectorAll("button,[role=button],input[type=checkbox]")].some((b) => /show|reveal|hide|visib/i.test(named(b) + (b.labels ? labelOf(b) : "")))) add(el, "C15", "password-no-show");
+          if (/confirm|repeat|again|verify/.test(hint)) add(el, "C15", "password-typed-twice"); }
+        if (/\b(otp|2fa|verification code|one.?time|passcode)\b/.test(hint) && el.autocomplete !== "one-time-code") add(el, "B10", "code-field-no-autofill");
+        if (/username|slug|api.?key|token|coupon|promo|handle|subdomain/.test(hint) && type === "text" && el.getAttribute("spellcheck") !== "false" && !/none|off/.test(el.getAttribute("autocapitalize") || "")) add(el, "C26", "autocorrect-on-code-field", { v: hint.trim().slice(0, 30) });
+        if (type === "text" && /\bdate\b|dd.mm|mm.dd|yyyy/.test(hint) && !el.getAttribute("aria-haspopup") && !el.parentElement?.querySelector("button")) add(el, "C21", "date-typed-only");
+        if (type === "file" && !(el.accept && /\d+\s*(kb|mb|gb)/i.test(around))) add(el, "C25", "upload-limits-not-stated", { accept: el.accept });
+        if (phone && !/file|range|color/.test(type) && parseFloat(cs(el).fontSize) < 16) add(el, "C13", "field-zooms-page-on-iphone", { px: parseFloat(cs(el).fontSize) });
+        if (type === "text" && /\b(search|find|filter)\b/.test(hint) && ![...(el.parentElement?.querySelectorAll("button") || [])].some((b) => /clear|reset|×|✕/i.test(named(b)))) add(el, "F5", "search-no-clear");
+        if (type === "textarea" && cs(el).resize === "none" && cs(el).fieldSizing !== "content" && el.scrollHeight > el.clientHeight + 4) add(el, "C22", "text-box-cannot-grow"); }
+      for (const f of all("form")) { const n = [...f.querySelectorAll("input:not([type=hidden]):not([type=radio]):not([type=submit]),textarea,select")].filter(shown).length;
+        if (n > 8 && !f.querySelector("fieldset,legend,h2,h3,h4,[role=group]")) add(f, "C22", "long-form-ungrouped", { fields: n }); }
+      for (const l of all("[role=listbox],[role=menu]")) { const n = l.querySelectorAll("[role=option],[role=menuitem],[role=menuitemradio]").length;
+        if (n > 15 && !l.querySelector("input") && !l.parentElement?.querySelector("input,[role=combobox]")) add(l, "C20", "long-choice-list-no-search", { n }); }
+
+      // F: tables
+      for (const t of all("table")) { const rows = [...t.querySelectorAll("tbody tr")], heads = [...t.querySelectorAll("thead th")];
+        if (t.getBoundingClientRect().height > innerHeight && heads.length && ![heads[0], heads[0].parentElement, t.tHead].some((h) => cs(h).position === "sticky")) add(t, "F10", "headings-scroll-away", { rows: rows.length });
+        heads.forEach((h, i) => { const cells = rows.map((r) => r.cells[i]).filter((c) => c && txt(c)); if (cells.length < 3) return;
+          if (/\b(id|zip|post(al)?|phone|code|year|date|#|no\.?|ref)\b/i.test(txt(h))) return;
+          const nums = cells.filter((c) => /^[-+]?\s*[$€£¥₹]?\s*[\d.,]+\s*[%kKmM]?$/.test(txt(c))); if (nums.length < cells.length * 0.8) return;
+          if (!nums.some((c) => /right|end/.test(cs(c).textAlign) || /flex-end|right|end/.test(cs(c).justifyContent))) add(h, "F11", "numbers-not-lined-up", { col: txt(h) });
+          const raw = nums.find((c) => /^\D*\d{5,}(\.\d+)?\D*$/.test(txt(c))); if (raw) add(h, "F11", "no-thousands-separator", { col: txt(h), text: txt(raw) }); }); }
+      for (const r of all("tr[onclick],tr[data-open],tr[data-href],tr[role=link],tr[role=button],[role=link]:not(a)" + (CFG.interactive ? "," + CFG.interactive : "")))
+        if (!r.querySelector("a[href]") && !r.closest("a[href]")) add(r, "F12", "row-is-not-a-link");
+      for (const a of all("a")) { const h = a.getAttribute("href");
+        if (h === null || h === "" || h === "#" || /^javascript:/i.test(h)) { if (a.id && h === null && !txt(a)) continue; add(a, "F12", "link-goes-nowhere", { text: txt(a).slice(0, 24) }); }
+        else if (a.target === "_blank" && !/new (tab|window)|external/i.test(named(a) + (a.title || "")) && !a.querySelector("svg,img")) add(a, "G7", "opens-new-tab-unmarked", { text: txt(a).slice(0, 24) }); }
+
+      // E and J: overlays, touch, zoom
+      if (inOverlay) {
+        if (!top.contains(document.activeElement)) add(top, "C5", "dialog-opened-without-focus");
+        if (![...top.querySelectorAll("button,[role=button],a")].some((b) => /close|cancel|dismiss|done|keep|back|not now|×|✕/i.test(named(b)))) add(top, "E11", "dialog-no-visible-way-out"); }
+      for (const el of controls) { const r = el.getBoundingClientRect(), min = phone ? 44 : 24;
+        if (!enabled(el) || cs(el).display === "inline" || el.closest("p") || /^(checkbox|radio)$/.test(el.type) && el.labels?.length || el.tagName === "TR") continue;
+        if (r.width < min || r.height < min) add(el, "J2", `target-under-${min}px`, { w: px(r.width), h: px(r.height), text: named(el).slice(0, 20) }); }
+      const vp = document.querySelector("meta[name=viewport]")?.content || "";
+      if (inOverlay) return out;
+      if (!vp) add(":root", "J4", "no-viewport-tag"); else if (/user-scalable\s*=\s*(no|0)|maximum-scale\s*=\s*1(\.0)?\b/.test(vp)) add(":root", "J4", "zoom-disabled", { v: vp });
+      return out; },
+
+    /** Phase 3.5 section L — OVERCOMPLICATION. `hits` are nesting problems found on this surface; `load` is
+     *  how much the surface asks of a person at once. Move the mouse to a corner first: a hover colour
+     *  changes loudButtons. Numbers say where to look, they are not verdicts. */
+    nesting() { const hitsOut = []; const add = (el, row, kind, extra = {}) => hitsOut.push({ sel: sel(el), row, kind, ...extra });
+      const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
+      const root = scope(), depthOf = (el, q) => { let n = 0; for (let p = el.parentElement; p; p = p.parentElement) if (p.matches(q)) n++; return n; };
+      // Overlays open at the same time. A wrapper and its own dialog are one layer, so nested matches count
+      // once unless the inner one is itself a dialog with its own label.
+      const DIALOG = "dialog[open],[role=dialog]:not([aria-hidden=true]),[role=alertdialog],[aria-modal=true]" + (CFG.scope ? "," + CFG.scope : "");
+      const layers = [...document.querySelectorAll(DIALOG)].filter((d) => shown(d) && onScreen(d) && cs(d).opacity !== "0").filter((d) => !d.parentElement?.closest(DIALOG) || d.matches("dialog,[role=dialog],[role=alertdialog]") && !!d.parentElement.closest("dialog,[role=dialog],[role=alertdialog]"));
+      const confirmLike = (d) => d.matches("[role=alertdialog]") || (!d.querySelector("input,select,textarea") && d.querySelectorAll("button").length <= 3 && txt(d).length < 300);
+      if (layers.length > 1 && !(layers.length === 2 && confirmLike(layers[1]))) add(layers.at(-1), "L1", "dialog-on-dialog", { layers: layers.length });
+      const TABS = "[role=tablist],[class~=tabs],[class*=tab-list],[class*=tablist]";
+      const tabs = all(TABS).filter((t) => !t.parentElement.closest(TABS)); // a styled wrapper and its list are one
+      for (const t of tabs) if (t.closest("[role=tabpanel],[class*=tab-panel],[class*=tab-content],[class*=tabpanel]")) add(t, "L2", "tabs-inside-tabs");
+      if (tabs.length > 1 && !hitsOut.some((h) => h.kind === "tabs-inside-tabs")) add(tabs[1], "L2", "several-tab-bars-on-one-screen", { n: tabs.length });
+      // Submenus: look in the whole document, since menus are drawn at the end of the body.
+      if (!root.matches(OVERLAY)) for (const m of document.querySelectorAll("[role=menu] [aria-haspopup]:not([aria-haspopup=false])")) { const d = depthOf(m, "[role=menu]");
+        if (d >= 2) add(m, "L3", "menu-three-levels-deep", { text: txt(m).slice(0, 24) }); else if (shown(m) && !m.parentElement.querySelector("[role=menu] [aria-haspopup]:not([aria-haspopup=false])")) add(m, "L3", "submenu (verify it opens no third level)", { text: txt(m).slice(0, 24) }); }
+      // A "box" is anything that draws an outline or its own background; three deep is boxes in boxes in boxes.
+      const isBox = (el) => { const s = cs(el), r = el.getBoundingClientRect(); if (r.width < 120 || r.height < 48 || el.matches(INTERACTIVE + ",table,table *,label,html,body,main")) return false;
+        const sides = ["Top", "Right", "Bottom", "Left"].filter((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none" && !/, 0\)$/.test(s[`border${k}Color`])).length;
+        return sides === 4 || s.boxShadow !== "none"; };
+      const boxes = new Set([...(root.matches("*") ? [root] : []), ...all("*")].filter(isBox)); let deepest = 0;
+      for (const b of boxes) { let d = 1; for (let p = b.parentElement; p; p = p.parentElement) if (boxes.has(p)) d++; deepest = Math.max(deepest, d);
+        if (d === 3) add(b, "L4", "box-in-box-in-box"); }
+      for (const d of all("details details,[aria-expanded] ~ * [aria-expanded]:not([aria-haspopup]):not([role=combobox])")) if (d.tagName === "DETAILS" || !d.closest("nav,table,[role=tree],[role=treegrid]")) add(d, "L5", "expander-inside-expander");
+      for (const nav of document.querySelectorAll("nav")) { if (!shown(nav) || /breadcrumb/i.test(nav.className + (nav.getAttribute("aria-label") || ""))) continue; const items = [...nav.querySelectorAll("a[href],button")].filter(shown);
+        const levels = Math.max(0, ...items.map((i) => { let n = 0; for (let p = i.parentElement; p && p !== nav; p = p.parentElement) if (/^(UL|OL|DETAILS)$/.test(p.tagName) && p.parentElement?.closest("li,details")) n++; return n + 1; }));
+        if (levels > 2) add(nav, "L6", "navigation-too-deep", { levels });
+        if (items.length > 12) add(nav, "L10", "long-navigation", { items: items.length }); }
+      for (const t of tabs) if (t.querySelectorAll("[role=tab],button,a").length === 1) add(t, "L8", "single-tab");
+      for (const m of all("[role=menu]")) { const n = m.querySelectorAll(":scope [role=menuitem]").length; if (n === 1) add(m, "L8", "menu-with-one-item"); if (n > 10) add(m, "L10", "crowded-menu", { items: n }); }
+      // Scroll boxes inside scroll boxes (G10): only ones that really scroll, same direction.
+      const scrolls = (el) => /auto|scroll/.test(cs(el).overflowY) && el.scrollHeight > el.clientHeight + 8;
+      for (const el of all("*")) if (scrolls(el) && el.tagName !== "TEXTAREA") for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (scrolls(p)) { add(el, "G10", "scroll-box-inside-scroll-box"); break; }
+      // The same action offered several times on one screen. Per-row and per-card repeats are normal.
+      const acts = all("button,[role=button],a[class*=btn],a[class*=button]").filter((b) => !b.closest("tr,li,[role=row],[class*=card],[class*=row]"));
+      const seen = new Map(); for (const b of acts) { const k = (b.getAttribute("aria-label") || txt(b)).toLowerCase(); if (k.length > 2) seen.set(k, [...(seen.get(k) || []), b]); }
+      for (const [k, v] of seen) if (v.length > 1) add(v[1], "L14", "same-action-repeated", { text: k.slice(0, 24), n: v.length });
+      // Loud buttons: filled with a saturated colour, outside rows.
+      const filled = acts.filter((b) => { const m = cs(b).backgroundColor.match(/[\d.]+/g)?.map(Number); return m && (m[3] ?? 1) > 0.5 && Math.max(m[0], m[1], m[2]) - Math.min(m[0], m[1], m[2]) > 40; });
+      const content = root.querySelector("table,[role=grid],[role=table],ul[class*=list],[class*=board]"), top = content && shown(content) ? content.getBoundingClientRect().top - root.getBoundingClientRect().top : null;
+      const above = top === null ? [] : all(INTERACTIVE).filter((c) => c.getBoundingClientRect().bottom <= content.getBoundingClientRect().top);
+      const rowsAbove = new Set(above.map((c) => Math.round(c.getBoundingClientRect().top / 24))).size;
+      if (rowsAbove > 3) add(content, "L10", "content-starts-late", { controlRows: rowsAbove, px: px(top) });
+      if (filled.length > 1) add(filled[1], "A2", "several-main-actions", { n: filled.length, text: filled.map((b) => txt(b).slice(0, 16)).join(" | ").slice(0, 80) });
+      return { hits: hitsOut, load: { controlsOutsideRows: all(INTERACTIVE).filter((c) => !c.closest("tr,li,[role=row]")).length, buttons: acts.length, loudButtons: filled.length,
+        fields: all("input:not([type=hidden]),select,textarea").length, switches: all("[role=switch],input[type=checkbox]").filter((c) => !c.closest("tr,[role=row]")).length,
+        tabBars: tabs.length, dialogsOpen: layers.length, deepestBox: deepest, controlRowsBeforeContent: rowsAbove, words: txt(root).split(" ").length } }; },
+
+    /** Phase 3.6 DESIGN PRINCIPLES — the measurable rows of phases/design-principles.md. Candidates, not verdicts. */
+    principles() { const out = []; const add = (el, row, kind, extra = {}) => out.push({ sel: typeof el === "string" ? el : sel(el), row, kind, ...extra });
+      const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
+      const root = scope(), inOverlay = root.matches(OVERLAY), box = (el) => el.getBoundingClientRect();
+      const overlapX = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0;
+      const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number), vivid = (c) => { const [r, g, b, a = 1] = rgb(c); return a > 0.5 && Math.max(r, g, b) - Math.min(r, g, b) > 50; };
+
+      // V2 proximity: a label above its field must sit nearer to that field than to the previous one.
+      const fields = all("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]),select,textarea").filter((f) => f.labels?.length);
+      fields.forEach((f, i) => { const l = box(f.labels[0]), b = box(f); if (!i || l.bottom > b.top + 2 || f.labels[0].contains(f)) return;
+        const prev = box(fields[i - 1]); if (prev.bottom > l.top || !overlapX(prev, l)) return;
+        const own = b.top - l.bottom, other = l.top - prev.bottom; if (own >= other && own > 2) add(f.labels[0], "V2", "label-nearer-wrong-field", { own: px(own), other: px(other), text: txt(f.labels[0]).slice(0, 24) }); });
+
+      // V3 and V4: headings
+      const heads = all("h1,h2,h3,h4").filter((h) => txt(h));
+      for (const h of heads) { const p = h.previousElementSibling, n = h.nextElementSibling; if (!p || !n || !shown(p) || !shown(n)) continue;
+        const above = box(h).top - box(p).bottom, below = box(n).top - box(h).bottom; if (above >= 0 && below > above + 4) add(h, "V3", "heading-nearer-what-came-before", { above: px(above), below: px(below), text: txt(h).slice(0, 24) }); }
+      const size = (h) => parseFloat(cs(h).fontSize), byLevel = {}; for (const h of heads) (byLevel[h.tagName] ??= []).push(size(h));
+      const lv = Object.keys(byLevel).sort(); for (let i = 1; i < lv.length; i++) if (Math.max(...byLevel[lv[i]]) > Math.min(...byLevel[lv[i - 1]])) add(heads.find((h) => h.tagName === lv[i]), "V4", "lower-heading-looks-bigger", { v: `${lv[i]} ${Math.max(...byLevel[lv[i]])}px, ${lv[i - 1]} ${Math.min(...byLevel[lv[i - 1]])}px` });
+      const h1 = [...document.querySelectorAll("h1")].filter((h) => h.textContent.trim() && cs(h).display !== "none" && !h.closest("[hidden]")).length; // whole page, visually-hidden ones too
+      if (!inOverlay && h1 !== 1) add(":root", "V4", "main-heading-count", { n: h1 });
+      const sizes = new Set(all("*").filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim())).map((e) => cs(e).fontSize)); if (sizes.size > 8) add(":root", "V4", "many-text-sizes", { n: sizes.size, v: [...sizes].sort((a, b) => parseFloat(a) - parseFloat(b)).join(" ") });
+
+      // V6: colour as the only signal
+      for (const el of all("span,i,b,div")) { const r = box(el); if (el.childElementCount || txt(el) || r.width > 16 || r.height > 16 || r.width < 5 || r.height < 5 || !vivid(cs(el).backgroundColor)) continue;
+        if (!el.getAttribute("aria-label") && !el.title && !txt(el.parentElement)) add(el, "V6", "colour-only-status", { v: cs(el).backgroundColor }); }
+      for (const a of all("p a[href],li a[href]")) { const p = a.parentElement, s = cs(a), q = cs(p); if (a.closest("nav") || txt(p).length < txt(a).length + 20) continue;
+        if (!/underline/.test(s.textDecorationLine) && s.borderBottomWidth === "0px" && s.fontWeight === q.fontWeight && s.backgroundColor === q.backgroundColor) add(a, "V6", "link-only-by-colour", { text: txt(a).slice(0, 24) }); }
+
+      // V7: pictures. Unloaded lazy images have no natural size yet, so only a finished load can be broken.
+      for (const im of all("img")) { const r = box(im), nw = im.naturalWidth, nh = im.naturalHeight; if (im.complete && !nw && im.currentSrc) { add(im, "V7", "broken-image", { v: im.currentSrc.slice(-40) }); continue; } if (!nw || r.width < 24) continue;
+        const vector = /\.svg(\?|$)|^data:image\/svg/.test(im.currentSrc), fit = cs(im).objectFit;
+        if (fit === "fill" && Math.abs((r.width / r.height) / (nw / nh) - 1) > 0.04) add(im, "V7", "stretched-image", { v: `${nw}x${nh} shown ${px(r.width)}x${px(r.height)}` });
+        const need = fit === "contain" || fit === "scale-down" ? Math.min(r.width, r.height * nw / nh) : r.width; if (!vector && nw < need * 0.95) add(im, "V7", "blurry-image", { v: `${nw}px shown at ${px(need)}px` }); }
+
+      // V11: slow interface movement, on controls and overlays only (a scroll reveal is not a response).
+      for (const el of all(INTERACTIVE)) { const d = Math.max(...cs(el).transitionDuration.split(",").map((t) => parseFloat(t) * (/ms/.test(t) ? 1 : 1000))); if (d > 500) add(el, "V11", "slow-response-animation", { ms: d }); }
+      // V12: how much of the window fixed bars take. Counts each covered pixel row once.
+      if (!inOverlay) { const rows = new Set(); for (const el of document.querySelectorAll("body *")) { const s = cs(el); if (!/fixed|sticky/.test(s.position) || !shown(el) || s.opacity === "0" || s.pointerEvents === "none") continue; let r = box(el); if (s.position === "sticky") { if (r.top > innerHeight) continue; // where it will sit once the page scrolls
+            if (s.top !== "auto") r = { width: r.width, height: r.height, top: parseFloat(s.top), bottom: parseFloat(s.top) + r.height }; else if (s.bottom !== "auto") r = { width: r.width, height: r.height, top: innerHeight - r.height, bottom: innerHeight }; else continue; }
+          if (r.width < innerWidth * 0.8 || r.height > innerHeight * 0.8 || (r.top > 2 && r.bottom < innerHeight - 2)) continue; for (let y = Math.max(0, px(r.top)); y < Math.min(innerHeight, r.bottom); y++) rows.add(y); }
+        if (rows.size > innerHeight * 0.25) add(":root", "V12", "fixed-bars-eat-the-screen", { percent: px(100 * rows.size / innerHeight) }); }
+
+      // X6: right-to-left text laid out left to right
+      const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/g;
+      for (const el of all("*")) { if (el.childElementCount) continue; const t = txt(el), letters = t.replace(/[\s\d\p{P}]/gu, ""), n = (t.match(RTL) || []).length;
+        if (n > 8 && n > letters.length * 0.6 && cs(el).direction === "ltr" && cs(el).unicodeBidi !== "plaintext") add(el, "X6", "rtl-text-laid-out-ltr", { text: t.slice(0, 24) }); }
+      // X11: what the page looks like from outside
+      if (!inOverlay) { const has = (q) => document.querySelector(q); if (!has("link[rel~=icon]")) add(":root", "X11", "no-tab-icon-declared (check /favicon.ico)");
+        if (!has("meta[name=description][content]")) add(":root", "X11", "no-description"); if (!has("meta[property='og:title']") || !has("meta[property='og:image']")) add(":root", "X11", "no-share-title-or-picture"); }
+      // V5: shared left edges. A count to compare between surfaces, not a hit.
+      const edges = new Map(); for (const el of all("h1,h2,h3,p,label,input,select,table,form,button")) { const x = Math.round(box(el).left / 2) * 2; edges.set(x, (edges.get(x) || 0) + 1); }
+      return { hits: out, textSizes: sizes.size, leftEdges: edges.size, loneEdges: [...edges.values()].filter((n) => n === 1).length }; },
 
     /** THE CHECKLIST. Every interactive node in document order — machine-generated so it cannot omit one. */
     enumerate() { let n = 0;
@@ -339,9 +555,10 @@ window.__AUDIT = (() => {
 
     snapshot(id) { const raw = { dead: this.dead(), soft: this.soft(), digits: this.digits(), natives: this.natives(),
         overflow: this.overflow(), feedback: this.feedback(), titles: this.titles(),
-        shadows: this.shadows(), tells: this.tells(), cls: this.cls(), fit: this.fit(), qol: this.qol() };
+        shadows: this.shadows(), tells: this.tells(), cls: this.cls(), fit: this.fit(), qol: this.qol(), ease: this.ease() };
+      const nest = this.nesting(); raw.nesting = nest.hits; const pr = this.principles(); raw.principles = pr.hits;
       const r = { id, url: location.href, hash: location.hash, vw: innerWidth, vh: innerHeight,
-        tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand() };
+        tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand(), load: { ...nest.load, textSizes: pr.textSizes, leftEdges: pr.leftEdges, loneEdges: pr.loneEdges } };
       for (const [k, v] of Object.entries(raw)) r[k] = this.group(v);
       r.counts = Object.fromEntries(Object.entries(r).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length]));
       r.instances = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.length]));

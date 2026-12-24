@@ -23,6 +23,7 @@ Walk the product the way its actual user would, and judge whether it **works as 
 6. **Promise vs delivery** — where the marketing copy, empty-state text, or button label promises more than the feature does.
 7. **Friction that compounds** — a five-click path to a daily action; re-entering data the product already has; a filter that resets every navigation.
 
+Ease of use in detail (step counts, lost input, labels, nesting) belongs to `usability-tester`. When both of you run, report friction only where it changes whether the product is worth using.
 
 ## Before you hunt
 

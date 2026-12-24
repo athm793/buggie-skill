@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Vite App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<style>
+  body { font: 14px/1.5 Georgia, serif; margin: 0; color: #1f2937; background: #fff; }
+  nav, main { padding: 12px 24px; } nav { border-bottom: 1px solid #d6d3d1; }
+  button { font: inherit; padding: 6px 12px; border: 1px solid #a8a29e; background: #fff; border-radius: 4px; }
+  button:hover, a:hover, tr:hover { background: #f5f5f4; } button:active { background: #e7e5e4; } :focus-visible { outline: 2px solid #9a3412; }
+  .loud { background: #9a3412; color: #fff; }
+  table { border-collapse: collapse; width: 100%; } th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e7e5e4; }
+  tr .act { opacity: 0; } tr:hover .act { opacity: 1; }
+  dialog { border: 1px solid #a8a29e; border-radius: 4px; } .box { border: 1px solid #d6d3d1; padding: 12px; margin: 8px 0; }
+  [role=menu] { position: absolute; background: #fff; border: 1px solid #a8a29e; padding: 4px; } [role=menu] button { display: block; border: 0; }
+  #toast { position: fixed; bottom: 16px; right: 16px; background: #1f2937; color: #fff; padding: 8px 12px; }
+  [hidden] { display: none !important; } input { font: inherit; padding: 6px; }
+</style></head><body>
+<nav><a href="/">Clients</a> <a href="/account">Account</a></nav>
+<main>
+  <h1>Clients</h1>
+  <p id="count"></p>
+  <div>
+    <input id="q" name="search" placeholder="Search" aria-label="Search clients">
+    <button class="loud" id="add">New</button> <button class="loud" id="sync">Refresh data</button>
+    <button id="more" aria-haspopup="menu">More</button>
+    <button id="bulk" disabled>Send reminders</button>
+  </div>
+  <div id="m1" role="menu" hidden><button role="menuitem" aria-haspopup="menu" id="tools">Tools</button>
+    <div id="m2" role="menu" hidden><button role="menuitem" aria-haspopup="menu" id="data">Data</button>
+      <div id="m3" role="menu" hidden><button role="menuitem" id="export">Export list</button></div></div></div>
+  <table><thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Balance</th><th>Invoices</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table>
+  <p id="none" hidden>No clients found</p>
+</main>
+<dialog id="dlg" aria-label="Client">
+  <div role="tablist"><button role="tab" aria-selected="true">Details</button><button role="tab" aria-selected="false">Billing</button></div>
+  <div role="tabpanel" class="box"><div role="tablist"><button role="tab" aria-selected="true">Basic</button><button role="tab" aria-selected="false">Extra</button></div>
+    <div class="box"><div class="box"><form id="f" novalidate>
+      <p><input name="name" required placeholder="Name"></p>
+      <p><input name="email" required placeholder="Email"></p>
+      <p><input name="code" placeholder="Client code" pattern="[A-Z]{3}\d{2}"></p>
+      <p><button type="button" id="terms">Payment terms</button></p>
+      <p id="err"></p><button class="loud">Submit</button></form></div></div></div>
+</dialog>
+<dialog id="dlg2" aria-label="Payment terms"><p>Days until payment is due</p><p><input name="days" aria-label="Days" value="30"></p><p>Applies to new invoices only. Older invoices keep the terms they were sent with, and reminders follow the terms of each invoice. Changing this value does not notify the client, so tell them separately if the new terms are shorter than the ones they agreed to when they signed up with the firm.</p><button id="ok2">OK</button></dialog>
+<div id="toast" hidden></div>
+<script>
+  const $ = (id) => document.getElementById(id); let all = [];
+  const toast = (t) => { $('toast').textContent = t; $('toast').hidden = false; setTimeout(() => { $('toast').hidden = true; }, 1200); };
+  const load = async () => { all = await (await fetch('/api/clients')).json(); draw(); };
+  function draw() { const q = $('q').value; const list = all.filter((c) => c.name.includes(q));
+    $('count').textContent = list.length + ' clients'; $('none').hidden = list.length > 0;
+    $('rows').innerHTML = list.map((c) => `<tr onclick="location.href='/account?client=${c.id}'"><td>${c.name}</td><td>${c.email}</td><td>${c.status}</td><td>${c.balance}</td><td>${c.invoices} invoices</td><td><button class="act" onclick="event.stopPropagation(); del(${c.id})">Remove</button></td></tr>`).join(''); }
+  async function del(id) { await fetch('/api/clients/' + id, { method: 'DELETE' }); await load(); toast('Success'); }
+  $('q').oninput = draw; $('sync').onclick = load;
+  $('add').onclick = () => $('dlg').showModal(); $('terms').onclick = () => $('dlg2').showModal(); $('ok2').onclick = () => $('dlg2').close();
+  $('dlg').onclick = (e) => { if (e.target === $('dlg')) { $('f').reset(); $('dlg').close(); } };
+  $('f').onsubmit = async (e) => { e.preventDefault(); const body = Object.fromEntries(new FormData(e.target));
+    const r = await fetch('/api/clients', { method: 'POST', body: JSON.stringify(body) });
+    if (!r.ok) { $('f').reset(); $('err').textContent = 'Something went wrong'; return; }
+    $('dlg').close(); await load(); toast('Success'); };
+  $('more').onclick = () => { $('m1').hidden = !$('m1').hidden; }; $('tools').onclick = () => { $('m2').hidden = !$('m2').hidden; }; $('data').onclick = () => { $('m3').hidden = !$('m3').hidden; };
+  $('export').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([all.map((c) => `${c.name},${c.email},${c.balance}`).join('\n')])); a.download = 'export.csv'; a.click(); };
+  load();
+</script></body></html>

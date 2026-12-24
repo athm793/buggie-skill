@@ -25,9 +25,6 @@ node ~/.claude/buggie/scripts/baseline-green.mjs . --quick             # typeche
 node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x  # one *.json per agent
 node ~/.claude/buggie/scripts/findings-merge.mjs . --in .buggie/run-x --causes .buggie/root-causes.json --dry
 node ~/.claude/buggie/scripts/hotspots.mjs .                           # rank files by git history
-node ~/.claude/buggie/scripts/lean-scan.mjs .                          # dead/duplicated code, shortcuts
-node ~/.claude/buggie/scripts/learnings.mjs . check                    # what still holds
-node ~/.claude/buggie/scripts/pr-context.mjs 42                        # task + review-bot claims
 ```
 
 Requires Node 18+ (ESM). No `npm install`.
@@ -56,13 +53,15 @@ Honest limit: identity is anchored to a natural-language claim, so heavily rewor
 
 **load-probe.mjs** — N requests at concurrency C against a local URL (refuses anything else), with status counts and p50/p95/p99. The same request ×50 at concurrency 50 is the standard race and idempotency test.
 
+**ease-scan.mjs** — the static half of Phase 3.5: browser dialogs, blocked paste, vague or raw errors, "Success" messages, list state that is lost on refresh, rows that navigate by script, Enter handlers that ignore Japanese/Chinese/Korean typing, dialogs that open dialogs, deep routes, and whole-app gaps (no undo, no unsaved-changes guard, no 404 page). Candidates only, always exits 0, honours `.buggierc.json` `allow`.
+
 **component-census.mjs** — the static half of Phase 2.7g: every component with its usage count, families of components playing one role (with the canonical one and the lines of code in the others), near-copies by tag/class/attribute/prop overlap, raw native controls outside the shared directory, hard-coded style per file, unused and one-off components.
 
 ## ui-probe.js — the live one (injected, not run)
 
-Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: sixteen computed-style
+Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: nineteen computed-style
 checks (the original twelve plus `fit()` for text fitting, `variants()` for distinct looks per control role, `brand()` for
-unbranded defaults and off-token values, and `qol()` for quality-of-life gaps). Configure it per app with
+unbranded defaults and off-token values, and `qol()` and `ease()` for quality-of-life and ease-of-use gaps, and `nesting()` for overcomplication, and `principles()` for design principles). Configure it per app with
 `window.__AUDIT_CONFIG` (overlay selector, enhanced-select marker, floating layers, brand tokens). The original twelve — dead space, translucent status fills, non-tabular digits, un-enhanced native selects, table header
 parity/sortability/sentence case, horizontal overflow, missing hover/press, native `title=`, resting shadows, vibe
 tells, CLS/wrapping — plus `enumerate()`, whose DOM-order list of every interactive node **is** the sweep checklist.
