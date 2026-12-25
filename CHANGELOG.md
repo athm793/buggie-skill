@@ -1,5 +1,10 @@
 # Buggie changelog
 
+- **4.0.1** — Checks from a video page review.
+  - **Tabs in sequence**: each tab is compared with itself opened directly, which finds class names two parts share.
+  - **Typing speed on the largest record**, and how to find the style rules behind a slow one.
+  - **`screen-check.mjs`** opens a blank page before each screen, so addresses that differ only after the `#` really load.
+
 - **4.0.0** — **One feature at a time.** A 30-agent review of a whole app, split by layer, missed that its course and video pages were overloaded, nested and up to 60 screens long, and never opened one of the course's tabs. Nobody owned those screens. The default for a whole app changes, and most of what was advice is now a script that refuses to pass.
   - **The feature pass** (`phases/feature-pass.md`): map the app, agree the order, then take each feature to the end: open every sub-screen, a crew of 4 to 6, show the person that feature with pictures, fix what they agree, re-check, tick off, next. `--feature` runs one; the old all-at-once run is `--whole-app`.
   - **`feature-map.mjs`**: features, screens, tabs, dialogs and states read from routes and components, plus the layers with no screen. `check` and `done` refuse while a sub-screen has no picture, an audience or size is missing, or the largest real record wasn't used.

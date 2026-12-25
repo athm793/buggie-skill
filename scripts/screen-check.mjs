@@ -40,7 +40,7 @@ async function lane([k, list]) {
   const { who, w } = list[0]; const a = plan.audiences?.[who] || {}; let b;
   try { b = await open({ width: w, height: w < 768 ? 812 : 900, headers: a.headers, cookies: (a.cookies || []).map((c) => ({ url: plan.base, ...c })) }); } catch (e) { for (const j of list) rows.push({ id: j.s.id, name: j.s.name, audience: who, width: w, error: e.message }); return; }
   try { for (const { s } of list) { const row = { id: s.id, name: s.name, audience: who, width: w, record: s.record || '' }; b.problems.length = 0;
-    try { const want = new URL(s.url, plan.base), got = await b.goto(want.href), at = new URL(got.url); const slash = (p) => p.replace(/\/$/, '');
+    try { const want = new URL(s.url, plan.base), got = (await b.goto('about:blank'), await b.goto(want.href)), at = new URL(got.url); const slash = (p) => p.replace(/\/$/, '');
       const num = /^\d+$/.test(s.expect || ''), steps = !!s.steps?.length;
       const check = (code, u, expect = s.expect) => { // "expect" is held to exactly; without it, the page must answer and must be the one asked for
         const path = slash(u.pathname), there = path + (u.hash.startsWith('#/') ? u.hash : ''); if (/^\d+$/.test(expect || '')) { if (String(code) !== String(expect)) throw new Error(`answered ${code}, not ${expect}`); return; }

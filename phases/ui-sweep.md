@@ -205,3 +205,7 @@ Now Phase 3.5, in `ease-of-use.md`, owned by `usability-tester`. `ux-auditor` do
 - Propose/apply fixes **only using components and tokens that exist in this project** (found in 0a). If a needed shared component doesn't exist, say so — never invent or import one from another repo (no hardcoded `Pagination`/`stickyUnderTabs()`).
 - Every motion fix must include a `prefers-reduced-motion` guard, use the project's existing motion system (don't introduce a second animation library), and animate `transform/opacity` (not layout properties). Re-verify in-and-out (entrance + exit) and with reduced-motion emulated before considering it done.
 - Buggie **never rewrites the project's `CLAUDE.md`/standards on its own** — a rule worth adopting is *proposed* in the debrief for the user to accept.
+
+### Typing speed on the largest record
+
+On the largest real record, type eight letters in a field and time each to the next frame. Over 100 ms a letter is a defect. When the script time is small and the style time large, look for `:has()` on `html` or `body` with a descendant after it (`html:has(.x) .y`): any element added anywhere restyles the whole page. One app took 0.8 s a letter on a page with 13,900 elements; a mark on `<html>` set by a small observer brought it to 0.04 s. Find the rules by deleting groups of them in the page and timing again, never by rewriting selectors one at a time (each rewrite restyles everything).
