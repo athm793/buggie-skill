@@ -4,7 +4,7 @@ const FIRST = ['Acme', 'Borealis', 'Cobalt', 'Delta', 'Ember', 'Fjord'], LAST = 
 let clients = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `${FIRST[i % 6]} ${LAST[i % 5]}`, email: `billing${i + 1}@example.com`, status: ['active', 'past_due', 'on_hold'][i % 3], balance: 12000 + i * 1371, invoices: i % 4 }));
 const page = (n) => readFileSync(new URL(`./public/${n}`, import.meta.url));
 createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type }); res.end(type === 'application/json' ? JSON.stringify(body) : body); };
   if (req.method === 'GET' && url.pathname === '/') return send(200, page('index.html'), 'text/html');
   if (req.method === 'GET' && url.pathname === '/account') return send(200, page('account.html'), 'text/html');

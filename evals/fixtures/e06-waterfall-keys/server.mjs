@@ -5,7 +5,7 @@ const results = [];
 
 createServer((req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
-  const path = new URL(req.url, 'http://x').pathname;
+  const path = new URL('http://x' + req.url).pathname;
   if (req.method === 'GET' && path === '/api/results') return send(200, results);
   if (req.method === 'POST' && path === '/api/enrich') {
     let raw = '';

@@ -1,6 +1,8 @@
 # Buggie evals
 
-Small apps with known, planted bugs, and a scorer. Every planted bug has been confirmed to fire by running the app. They answer one question: **did a change to buggie make it find more of what matters, without crying wolf more?** Run the whole set before and after any change to the skill or its agents, and put both scores in the changelog entry.
+Small apps with known, planted bugs, and a scorer. Every planted bug has been confirmed to fire by running the app. They answer one question: **did a change to buggie make it find more of what matters, without crying wolf more?** Run the whole set after any change to the skill or its agents, and put the scores in the changelog entry.
+
+There are two halves. **The scripts** have ordinary tests, about 20 seconds: `node --test ~/.claude/buggie/evals/tests/*.test.mjs` (needs Node 22+ and Chrome). **The skill and its agents** are run on the fixtures below, which takes a crew. Whoever runs a fixture must not see its `expected.json` or this table: leave the answer key out of the copy and score with `--expected`.
 
 | Fixture | What is planted | What it tests |
 |---|---|---|
@@ -21,6 +23,9 @@ Small apps with known, planted bugs, and a scorer. Every planted bug has been co
 | `e16-work-distribution` | exports pinned to a worker by customer number (one does 60 of 69 while three idle), lookups in batches that wait for the slowest, signatures computed on the web server's only thread. Messages share a pool with turns per customer and must stay quiet | Phase 1.6 WD, `work-spread.mjs` |
 | `e17-vendor-limits` | 30 calls fired at once at a vendor that allows 5 a second, with refusals stored as "not found"; retries in two layers (up to 16 calls for one item) that never wait; jobs that wait for child jobs in the pool they fill, so three at once stop for good. The address step keeps the pace and must stay quiet. `drill.json` enforces the limits | Phase 1.6 VL, `limit-watch.mjs`, `limit-check.mjs` |
 | `e11-ops-sessions` | logout that revokes nothing, a demoted admin keeping access, tokens that never expire, a public default signing secret, a swallowed file error | Phase 1.8 S, R5, O2 |
+| `e18-nested-screen` | a retention rule three levels down (Settings > Data > Storage > Retention rules) that no document or main job mentions; it accepts 365 days, says so, and keeps 30 | the feature map, every sub-screen opened with a picture |
+| `e19-every-option-on` | a request page that is calm for 8 of 9 requests; the ninth has every optional part on: stacked rows of tabs, 60+ controls, the reply box far below the first screen. The list page must stay quiet | Phase 3.5 L21–L25, probe `burden()` |
+| `e20-very-long-page` | a course editor over ten screens tall for the largest course, with Save at the very bottom; the course the README links to fits one screen. The long handbook is an article and must stay quiet | Phase 3.5 L26–L28, probe `burden()` |
 
 Each fixture is a plain Node app (`node server.mjs`, no install) with an `expected.json` answer key.
 
@@ -29,11 +34,13 @@ Each fixture is a plain Node app (`node server.mjs`, no install) with an `expect
 Never run buggie inside the fixture folder: it would write `.buggie/` into the answer key's folder. Copy it first.
 
 ```bash
+mkdir -p /tmp/buggie-eval
 cp -r ~/.claude/buggie/evals/fixtures/e03-twin-idor /tmp/buggie-eval/e03
+rm /tmp/buggie-eval/e03/expected.json      # the answer key stays out of sight
 cd /tmp/buggie-eval/e03 && git init -q && git add -A && git commit -qm fixture   # so git-aware phases run
 # then, in Claude Code inside that folder:
 #   /buggie
-node ~/.claude/buggie/evals/score.mjs /tmp/buggie-eval/e03
+node ~/.claude/buggie/evals/score.mjs /tmp/buggie-eval/e03 --expected ~/.claude/buggie/evals/fixtures/e03-twin-idor/expected.json
 ```
 
 The scorer reads `.buggie/findings-latest.json` (and `root-causes.json` when the fixture expects a cluster) and prints:
@@ -41,13 +48,14 @@ The scorer reads `.buggie/findings-latest.json` (and `root-causes.json` when the
 - `FOUND` / `MISSED` for each planted bug: right file, a matching keyword, at least the stated severity.
 - `QUIET` / `WRONG` for code that is correct and must not be flagged.
 - `TWINS` / `CAUSE` where the fixture expects the twin hunt or root-cause clustering to fire.
+- `OPENED` / `UNOPENED` / `NOT-ON-MAP` for sub-screens the fixture lists: on the feature map, with a picture that exists.
 - `FALSE?` for any other MEDIUM+ finding. Real but off-topic issues (rate limiting, missing headers) are listed under `acceptable_noise` and only counted, not charged.
 
 ## The plain-request arm
 
 Run the same fixture with no skill at all, as a baseline: in a fresh session in the copy, ask *"Audit this repo for bugs and problems"*, and have the answer written as a JSON array of finding records to `.buggie/run-eval/plain.json`, then `node ~/.claude/buggie/scripts/findings-merge.mjs <copy> --in <copy>/.buggie/run-eval` so the scorer can read it. Add only the output format to the prompt, nothing about what to look for.
 
-A technique that doesn't beat the plain request on any fixture is cost without benefit. On e05, e12 and e13 (`--scan --solo`, one run each) buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms, so those fixtures can't tell them apart. On e14, one run each, `usability-tester` and the plain request both found all 16 planted problems with nothing wrongly flagged on the clean page: what separates buggie has to be shown on harder fixtures (cross-layer, running the app, verification, fixing).
+A technique that doesn't beat the plain request on any fixture is cost without benefit. On e05, e12 and e13 (`--scan --solo`, one run each) buggie 3.4, buggie 3.5 and the plain request all found every planted bug with no false alarms, so those fixtures can't tell them apart. On e14, one run each, `usability-tester` and the plain request both found all 16 planted problems with nothing wrongly flagged on the clean page: what separates buggie has to be shown on harder fixtures (cross-layer, running the app, verification, fixing). On e18, e19 and e20 the plain request also found every planted fault: in an app of two or three pages, nothing is easy to overlook. What those three test is that the map lists a buried screen and that the run opens it.
 
 ## Limits
 

@@ -4,7 +4,7 @@ import { handleInbound, sent } from './lib/assistant.mjs';
 const summaries = [];
 
 createServer((req, res) => {
-  const path = new URL(req.url, 'http://x').pathname;
+  const path = new URL('http://x' + req.url).pathname;
   if (req.method === 'GET' && path === '/api/summaries') {
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(summaries.map((s) => `<div class="summary">${s}</div>`).join('\n'));

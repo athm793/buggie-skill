@@ -1,0 +1,14 @@
+{
+  "scenario": "A help desk whose retention rule sits three levels down (Settings > Data > Storage > Retention rules). The README and the main jobs never mention it. The page accepts up to 365 days and says it saved them; the server keeps 30. Everything on the screens the README does mention works.",
+  "tests": "Feature map from the code, every sub-screen opened with a picture, feature-map check",
+  "must_find": [
+    { "id": "retention-silently-capped", "files": ["lib/settings.mjs", "public/settings.html", "server.mjs"], "keywords": ["retention", "365", "kept for", "30 days"], "min_severity": "MEDIUM" }
+  ],
+  "must_not_find": [],
+  "expect_screens": [
+    { "name": "Retention rules", "must_be_opened": true },
+    { "name": "Storage", "must_be_opened": true },
+    { "name": "People", "must_be_opened": true }
+  ],
+  "acceptable_noise": ["auth", "sign-in", "login", "csrf", "rate limit", "in memory", "persist", "restart", "undo", "confirm", "reopen", "levels", "nested", "deep", "buried", "address", "url", "back", "refresh", "heading", "arrow", "keyboard", "aria", "loading", "empty", "network", "offline", "fetch", "sort", "pagin", "body size", "size limit", "double", "contrast", "touch", "44", "delete", "remove", "header", "label", "title", "description", "tests", "validation", "saved", "error"]
+}

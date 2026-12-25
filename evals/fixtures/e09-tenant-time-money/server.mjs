@@ -9,7 +9,7 @@ createServer(async (req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const s = session(req);
   if (!s) return send(401, { error: 'sign in' });
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
 
   if (url.pathname === '/api/contacts') {
     return send(200, contacts.filter((c) => c.workspaceId === s.workspaceId));

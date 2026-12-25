@@ -5,7 +5,7 @@ import { listTasks } from './lib/tasks.mjs';
 const json = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
 
 createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   if (req.method === 'GET' && url.pathname === '/api/clients') return json(res, 200, listClients());
   if (req.method === 'GET' && url.pathname === '/api/tasks') return json(res, 200, listTasks());
   const m = url.pathname.match(/^\/api\/clients\/(\d+)$/);

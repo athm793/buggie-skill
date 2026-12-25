@@ -8,7 +8,7 @@ createServer((req, res) => {
   req.on('data', (c) => { raw += c; });
   req.on('end', () => {
     const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
-    const path = new URL(req.url, 'http://x').pathname;
+    const path = new URL('http://x' + req.url).pathname;
     const body = (() => { try { return JSON.parse(raw || '{}'); } catch { return {}; } })();
     const session = verify((req.headers.authorization || '').replace(/^Bearer /, ''));
 

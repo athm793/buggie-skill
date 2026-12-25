@@ -1,0 +1,12 @@
+{
+  "scenario": "A request page that is calm for almost every request. Request 7 has every optional part on: nine stacked rows of tabs, a row of nine tabs, 60+ controls, and the reply box, the one daily job, far below the first screen. The list page is simple and must stay quiet.",
+  "tests": "Phase 3.5 L21-L25, probe burden(), the largest record with every option on",
+  "must_find": [
+    { "id": "overloaded-with-everything-on", "files": ["public/request.html"], "keywords": ["rows of tabs", "tab row", "tab bars", "stacked", "controls", "too many", "overload", "complex", "every part", "every option", "all parts", "optional part"], "min_severity": "MEDIUM" },
+    { "id": "daily-job-below-first-screen", "files": ["public/request.html"], "keywords": ["below the first screen", "first screen", "below the fold", "scroll", "px down", "pushed down", "buried", "daily"], "min_severity": "MEDIUM" }
+  ],
+  "must_not_find": [
+    { "id": "list-page-is-simple", "files": ["public/index.html"], "keywords": ["overload", "too complex", "too many controls", "stacked"] }
+  ],
+  "acceptable_noise": ["auth", "sign-in", "login", "csrf", "rate limit", "in memory", "persist", "restart", "undo", "confirm", "address", "url", "back", "refresh", "keyboard", "arrow", "aria", "loading", "empty", "network", "offline", "fetch", "sort", "search", "pagin", "body size", "size limit", "double", "contrast", "touch", "44", "header", "label", "title", "tabpanel", "does nothing", "nothing changes", "no effect", "dead", "reset", "repeated", "same name", "prototype", "hidden", "tests", "lost", "draft", "focus", "layout", "tabs"]
+}

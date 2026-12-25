@@ -34,8 +34,14 @@
 // its rules: 429 with Retry-After (whole seconds) and RateLimit headers. "per" is "key" (default) or "account";
 // "retryAfter" is "seconds" (default) or "date", the header's other legal form. "{{n}}" in a body is replaced with the call count for that key.
 //
+// SEVERAL AGENTS, ONE PROXY. Each agent keeps its own rules and its own log, under its own label:
+//   POST /__rules?agent=S1   [{ "match": "buggie-test-S1", "status": 500, "first": 2 }]   replaces S1's rules only
+//   DELETE /__rules?agent=S1     GET /__rules     GET /__log?agent=S1
+// "match" (required) is text found in the path, query or body of that agent's own calls. These rules win over the config.
+// Bad input gets a 400 that says what is wrong. It never stops the proxy or touches anybody's rules.
+//
 // GET /__stats returns counts per key, per route prefix and per status. GET /__reset clears them.
-// Binds to 127.0.0.1 only. Dependency-free, Node 18+.
+// Listens on 127.0.0.1 unless --host says otherwise. Dependency-free, Node 18+.
 
 import { createServer } from 'node:http';
 import { readFileSync, appendFileSync } from 'node:fs';
@@ -43,6 +49,7 @@ import { readFileSync, appendFileSync } from 'node:fs';
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const PORT = Number(opt('--port', 4810));
+const HOST = opt('--host', '127.0.0.1'); // another address only inside a container on a private network
 const LOG = opt('--log', null);
 let seed = Number(opt('--seed', 7));
 const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
@@ -53,6 +60,20 @@ let START = Date.now();
 let stats;
 const reset = () => { stats = { total: 0, byKey: {}, byRoute: {}, byStatus: {}, calls: {} }; };
 reset();
+const agents = new Map(); // agent -> { rules: [], log: [] }
+const NUM = ['first', 'after', 'every', 'fromMs', 'toMs', 'p', 'latencyMs', 'hangMs'];
+// What is wrong with a rule list, or null.
+function badRules(list) {
+  if (!Array.isArray(list)) return 'send a JSON array of rules';
+  for (const [i, r] of list.entries()) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return `rule ${i}: must be an object`;
+    if (typeof r.match !== 'string' || r.match.length < 4) return `rule ${i}: "match" must be 4+ characters found only in your own calls`;
+    for (const k of NUM) if (r[k] !== undefined && !(Number.isFinite(r[k]) && r[k] >= 0)) return `rule ${i}: "${k}" must be a number`;
+    if (r.status !== undefined && !(Number.isInteger(r.status) && r.status >= 200 && r.status <= 599)) return `rule ${i}: "status" must be 200 to 599`;
+    if (r.headers !== undefined && (!r.headers || typeof r.headers !== 'object' || Object.entries(r.headers).some(([k, v]) => !/^[\w-]+$/.test(k) || !/^[\t\x20-\x7e]*$/.test(String(v))))) return `rule ${i}: "headers" must be plain names and values`;
+  }
+  return null;
+}
 const recent = new Map(), inFlight = new Map(); // for "limit": accepted call times, and calls open now
 
 function keyOf(req, url) {
@@ -79,21 +100,43 @@ function matches(rule, count, elapsed) {
 const fill = (body, n) => JSON.parse(JSON.stringify(body ?? { ok: true }).replace(/"\{\{n\}\}"/g, String(n)));
 
 createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+  let url;
+  try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); return res.end('bad address'); }
   if (url.pathname === '/__stats') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(stats, null, 2)); }
   if (url.pathname === '/__reset') { reset(); recent.clear(); START = Date.now(); res.writeHead(204); return res.end(); }
 
   let raw = '';
   req.on('data', (c) => { raw += c; });
   req.on('end', () => {
+    if (url.pathname === '/__rules' || url.pathname === '/__log') {
+      const say = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
+      const who = url.searchParams.get('agent');
+      if (url.pathname === '/__rules' && req.method === 'GET') return say(200, Object.fromEntries([...agents].map(([k, v]) => [k, v.rules])));
+      if (!who) return say(400, { error: 'say who you are: ?agent=<your label>' });
+      const mine = agents.get(who) || { rules: [], log: [] };
+      if (url.pathname === '/__log') return say(200, mine.log);
+      if (req.method === 'DELETE') { agents.set(who, { ...mine, rules: [] }); return say(200, { agent: who, rules: 0 }); }
+      let list;
+      try { list = JSON.parse(raw); } catch (e) { return say(400, { error: `not JSON: ${e.message}` }); }
+      const bad = badRules(list);
+      if (bad) return say(400, { error: bad });
+      const clash = list.find((r) => [...agents].some(([k, v]) => k !== who && v.rules.some((x) => x.match.includes(r.match) || r.match.includes(x.match))));
+      if (clash) return say(409, { error: `"${clash.match}" overlaps another agent's rule: use a marker of your own` });
+      agents.set(who, { rules: list.map((r) => ({ ...r, hits: 0 })), log: mine.log });
+      return say(200, { agent: who, rules: list.length });
+    }
     const key = keyOf(req, url);
     const elapsed = Date.now() - START;
     const route = (cfg.routes || []).find((r) => url.pathname.startsWith(r.prefix));
-    const routeKey = route ? route.prefix : '(other)';
+    const routeKey = route ? route.prefix : '/' + url.pathname.split('/')[1];
     const kCount = (stats.calls['k:' + key] = (stats.calls['k:' + key] || 0) + 1);
     const rCount = (stats.calls['r:' + routeKey] = (stats.calls['r:' + routeKey] || 0) + 1);
 
-    let rule = (cfg.keys?.[key] || []).find((r) => matches(r, kCount, elapsed));
+    let seenText = req.url + '\n' + raw;
+    try { seenText += '\n' + decodeURIComponent(req.url); } catch {}
+    let rule = null, owner = null;
+    for (const a of agents.values()) for (const r of a.rules) if (!rule && seenText.includes(r.match)) { owner = a; r.hits++; if (matches(r, r.hits, elapsed)) rule = r; }
+    if (!rule) rule = (cfg.keys?.[key] || []).find((r) => matches(r, kCount, elapsed));
     if (!rule && route) rule = (route.rules || []).find((r) => matches(r, rCount, elapsed));
     const lim = route?.limit, who = lim ? `${routeKey}|${lim.per === 'account' ? '*' : key}` : null, extra = {};
     if (lim) { const now = Date.now(), win = lim.windowMs ?? 1000, seen = (recent.get(who) || []).filter((t) => now - t < win), open = inFlight.get(who) || 0;
@@ -116,6 +159,7 @@ createServer((req, res) => {
     stats.byKey[key][status] = (stats.byKey[key][status] || 0) + 1;
     stats.byRoute[routeKey] = (stats.byRoute[routeKey] || 0) + 1;
     stats.byStatus[status] = (stats.byStatus[status] || 0) + 1;
+    if (owner) { owner.log.push({ t: elapsed, method: req.method, path: url.pathname, key, status, hang: !!out.hangMs, body: raw.slice(0, 2000) }); if (owner.log.length > 500) owner.log.shift(); }
     if (LOG) appendFileSync(LOG, JSON.stringify({ t: elapsed, method: req.method, path: url.pathname, key, keyCall: kCount, status, ms: out.hangMs ?? latency, retryAfter: out.headers?.['Retry-After'], hang: !!out.hangMs, bodyBytes: raw.length }) + '\n');
 
     if (out.hangMs) { setTimeout(() => { release(); try { res.writeHead(504); res.end(); } catch {} }, out.hangMs); return; }
@@ -125,4 +169,4 @@ createServer((req, res) => {
       res.end(JSON.stringify(fill(out.body, kCount)));
     }, latency);
   });
-}).listen(PORT, '127.0.0.1', () => console.log(`fault-proxy on http://127.0.0.1:${PORT} (stats: /__stats)`));
+}).listen(PORT, HOST, () => console.log(`fault-proxy on http://${HOST}:${PORT} (stats: /__stats)`));

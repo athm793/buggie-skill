@@ -9,7 +9,7 @@ import { sessions } from './lib/store.mjs';
 const routes = { 'POST /cart/qty': setQty, 'POST /stock': setStock, 'POST /checkout': checkout, 'GET /admin/report': adminReport };
 
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   let body = '';
   for await (const c of req) body += c;
   const user = sessions[req.headers.authorization || ''] || null;

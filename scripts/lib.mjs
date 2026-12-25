@@ -5,12 +5,18 @@ import { join, extname, relative, sep } from 'node:path';
 export const IGNORE_DIRS = new Set([
   'node_modules', '.git', '.next', 'dist', 'build', 'out', 'coverage',
   'vendor', '.venv', '__pycache__', '.turbo', '.cache', '.vercel', '.buggie',
+  '.claude', '.worktrees', 'worktrees', // copies of the repo: every hit would be counted twice
 ]);
 
 const TEXT_EXT = new Set([
   '.css', '.scss', '.sass', '.less', '.ts', '.tsx', '.js', '.jsx', '.mjs',
   '.cjs', '.vue', '.svelte', '.html', '.htm', '.mdx', '.astro',
 ]);
+
+// A linked worktree has a .git FILE. Wherever it sits inside the repo, it is a second copy of the code.
+export function isWorktree(dir) {
+  try { return statSync(join(dir, '.git')).isFile() && /worktrees/.test(readFileSync(join(dir, '.git'), 'utf8')); } catch { return false; }
+}
 
 // Walk the tree, yielding text files. Respects IGNORE_DIRS. `filter` optionally narrows.
 export function* walk(root, filter = null) {
@@ -19,7 +25,7 @@ export function* walk(root, filter = null) {
   for (const e of entries) {
     const full = join(root, e.name);
     if (e.isDirectory()) {
-      if (IGNORE_DIRS.has(e.name)) continue;
+      if (IGNORE_DIRS.has(e.name) || isWorktree(full)) continue;
       yield* walk(full, filter);
     } else if (e.isFile()) {
       const ext = extname(e.name).toLowerCase();

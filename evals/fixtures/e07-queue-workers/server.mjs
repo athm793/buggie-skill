@@ -21,7 +21,7 @@ setInterval(async () => {
 
 createServer((req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
-  const path = new URL(req.url, 'http://x').pathname;
+  const path = new URL('http://x' + req.url).pathname;
   if (req.method === 'GET' && path === '/api/outbox') return send(200, outbox);
   if (req.method === 'GET' && path === '/api/jobs') return send(200, listJobs());
   if (req.method === 'POST' && path === '/api/signup') {

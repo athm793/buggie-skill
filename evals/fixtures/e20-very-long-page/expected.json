@@ -1,0 +1,12 @@
+{
+  "scenario": "A course editor that opens every lesson of every module at once. Course 1, the one the README links to, fits one screen. Course 3 is over ten screens tall with its only Save button at the very bottom. The handbook is long on purpose: it is an article and must stay quiet.",
+  "tests": "Phase 3.5 L26-L28, probe burden(), the largest record of each kind",
+  "must_find": [
+    { "id": "page-too-long", "files": ["public/course.html"], "keywords": ["screens tall", "screens long", "long page", "too long", "very long", "px tall", "endless", "every lesson", "all modules", "page height", "screens high", "screens"], "min_severity": "MEDIUM" },
+    { "id": "save-scrolls-away", "files": ["public/course.html"], "keywords": ["save"], "min_severity": "LOW" }
+  ],
+  "must_not_find": [
+    { "id": "handbook-is-an-article", "files": ["public/handbook.html"], "keywords": ["too long", "screens tall", "screens long", "long page", "endless", "page height"] }
+  ],
+  "acceptable_noise": ["auth", "sign-in", "login", "csrf", "rate limit", "in memory", "persist", "restart", "undo", "confirm", "address", "keyboard", "aria", "loading", "empty", "network", "offline", "fetch", "sort", "search", "body size", "size limit", "double", "contrast", "touch", "44", "header", "label", "title", "contents", "jump", "tests", "overwrite", "conflict", "last write", "two people", "stale", "concurrent", "reorder", "add", "required", "back", "status", "message"]
+}

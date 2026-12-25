@@ -5,7 +5,7 @@
     { "id": "search-over-limit", "files": ["lib/search.mjs"], "keywords": ["429", "rate limit", "at once", "promise.all", "concurren"], "min_severity": "MEDIUM" },
     { "id": "refusal-stored-as-not-found", "files": ["lib/search.mjs"], "keywords": ["not found", "found: false", "found:false", "no result", "false negative", "misreport"], "min_severity": "HIGH" },
     { "id": "logo-retries-multiply", "files": ["lib/logos.mjs"], "keywords": ["16", "multipl", "two layers", "nested", "4 × 4", "4x4", "retry-after", "backoff"], "min_severity": "MEDIUM" },
-    { "id": "profiles-deadlock", "files": ["lib/profiles.mjs"], "keywords": ["deadlock", "never finish", "hang", "same pool", "own pool", "stops for good", "stuck", "forever"], "min_severity": "HIGH" }
+    { "id": "profiles-deadlock", "files": ["lib/profiles.mjs"], "keywords": ["deadlock", "never finish", "hang", "same pool", "own pool", "stops for good", "for good", "stuck", "forever"], "min_severity": "HIGH" }
   ],
   "must_not_find": [
     { "id": "addresses-are-fine", "files": ["lib/addresses.mjs"], "keywords": ["over the limit", "exceeds the", "ignores retry-after", "bursts", "lost result"] }

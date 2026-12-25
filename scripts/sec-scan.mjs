@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // sec-scan.mjs — deterministic vibe-coded security scanner (buggie Appendix B, the CRITICAL few).
 // Focuses on the three classes that actually breach AI-generated apps, plus literal-secret + dep checks.
-// Usage:  node sec-scan.mjs [projectRoot] [--json]
+// Usage:  node sec-scan.mjs [projectRoot] [--json] [--guards ownerOnly,withSession]
 // Exit:   1 if any CRITICAL finding, else 0.
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,6 +26,12 @@ const SECRET_RES = [
 // NEXT_PUBLIC_ vars that look like secrets = shipped to the browser
 const PUBLIC_SECRET = /\bNEXT_PUBLIC_[A-Z0-9_]*(?:SECRET|PRIVATE|SERVICE_ROLE|_KEY|PASSWORD|TOKEN)[A-Z0-9_]*/;
 
+// The project's own sign-in helpers: .buggierc.json { "guards": ["ownerOnly", "withSession"] } or --guards a,b
+const gArg = process.argv.indexOf('--guards');
+const guards = [...(cfg.guards || []), ...(gArg > 0 ? (process.argv[gArg + 1] || '').split(',') : [])].filter((g) => /^[\w$.]+$/.test(g));
+const ownGuard = guards.length ? new RegExp(`\\b(?:${guards.map((g) => g.replace(/[$.]/g, '\\$&')).join('|')})\\s*\\(`) : null;
+const calledWithRequest = new Map(); // helper name -> number of flagged routes that call it
+
 let usesSupabase = false, hasRlsEvidence = false;
 const apiRoutes = [];
 
@@ -42,6 +48,10 @@ for (const file of walk(root)) {
   const pub = matchLines(content, PUBLIC_SECRET);
   if (pub.length) add('CRITICAL', 'public-secret', 'Secret-looking value exposed via NEXT_PUBLIC_ (ships to browser)', `${relPath}:${pub[0].line} — ${pub[0].match}`);
 
+  // A secret with a public default: whoever reads the code can sign with it when the setting is missing.
+  const dflt = matchLines(content, /process\.env\.\w*(?:SECRET|PASSWORD|PRIVATE|SIGNING|TOKEN)\w*\s*(?:\|\||\?\?)\s*['"`][^'"`\s]{3,}['"`]/);
+  if (dflt.length) add('HIGH', 'default-secret', 'Secret falls back to a value written in the code', `${relPath}:${dflt[0].line}`);
+
   // supabase / RLS evidence
   if (/supabase/i.test(content)) usesSupabase = true;
   if (/\b(?:enable row level security|create policy|rls|using \(auth\.)/i.test(content)) hasRlsEvidence = true;
@@ -51,9 +61,11 @@ for (const file of walk(root)) {
   // (3) API route auth heuristic (Next.js app/ + pages/api)
   const isRoute = /(?:app\/.*\/route\.(t|j)sx?$)|(?:pages\/api\/.*\.(t|j)sx?$)/.test(relPath);
   if (isRoute) {
+    const code = content.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'); // a guard named in a comment guards nothing
     const mutating = /export\s+(?:async\s+)?function\s+(?:POST|PUT|PATCH|DELETE)|export\s+const\s+(?:POST|PUT|PATCH|DELETE)\s*=|req\.method\s*===?\s*['"](?:POST|PUT|PATCH|DELETE)/.test(content);
-    const guarded = /getServerSession|getSession|requireUser|requireAuth|verify(?:Token|Jwt|Session)|currentUser|auth\(\)|clerkClient|withApiAuth|supabase\.auth\.getUser|assertAuth|isAuthenticated|getToken/i.test(content);
+    const guarded = /getServerSession|getSession|requireUser|requireAuth|verify(?:Token|Jwt|Session)|currentUser|auth\(\)|clerkClient|withApiAuth|supabase\.auth\.getUser|assertAuth|isAuthenticated|getToken/i.test(code) || !!ownGuard?.test(code);
     apiRoutes.push({ relPath, mutating, guarded });
+    if (mutating && !guarded) for (const n of new Set([...code.matchAll(/\b([a-z]\w{3,})\((?:req|request)\b/g)].map((m) => m[1]))) calledWithRequest.set(n, (calledWithRequest.get(n) || 0) + 1);
     if (mutating && !guarded) add('CRITICAL', 'unauth-route', 'Mutation API route with no detectable auth/authz guard', relPath);
   }
 
@@ -93,12 +105,16 @@ try {
   }
 } catch {}
 
+// One helper that most of the flagged routes hand the request to is probably this project's guard.
+const flagged = findings.filter((f) => f.id === 'unauth-route').length;
+const likelyGuards = [...calledWithRequest].filter(([, n]) => n >= 3 && n >= flagged * 0.3).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, routes]) => ({ name, routes }));
+
 const order = { CRITICAL: 0, HIGH: 1, MEDIUM: 2 };
 findings.sort((a, b) => order[a.severity] - order[b.severity]);
 const critCount = findings.filter((f) => f.severity === 'CRITICAL').length;
 
 if (asJson) {
-  console.log(JSON.stringify({ root, apiRoutesScanned: apiRoutes.length, critical: critCount, findings }, null, 2));
+  console.log(JSON.stringify({ root, apiRoutesScanned: apiRoutes.length, critical: critCount, signInChecked: apiRoutes.length > 0, guards, likelyGuards, findings }, null, 2));
 } else {
   console.log(C.bold(`\n  buggie sec-scan — ${rel(root, root) || '.'}  ${C.dim(`(${apiRoutes.length} API routes scanned)`)}\n`));
   if (!findings.length) console.log(C.green('  ✓ No critical vibe-coded security issues detected by static heuristics.\n  (Still verify auth/authz live — grep can miss dynamic guards.)\n'));
@@ -110,6 +126,8 @@ if (asJson) {
     }
     console.log(critCount ? C.red(`  ✗ ${critCount} CRITICAL — do not ship until resolved.\n`) : C.yellow(`  ~ No CRITICAL, but review the above.\n`));
   }
+  if (!apiRoutes.length) console.log(C.yellow('  No Next.js API routes found. Handlers in other servers (Express, plain Node, other languages) are NOT checked for sign-in here: read them.\n'));
+  if (likelyGuards.length) console.log(C.yellow(`  ${flagged} routes flagged, and many call the same helper: ${likelyGuards.map((g) => `${g.name} (${g.routes})`).join(', ')}.\n  Open it. If it checks sign-in, add it to "guards" in .buggierc.json and run again.\n`));
   console.log(C.dim('  Heuristic scan — false negatives possible. Pair with /buggie --security for the live probes.\n'));
 }
 

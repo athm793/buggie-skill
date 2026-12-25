@@ -26,7 +26,7 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(body));
   };
   try {
-    const url = new URL(req.url, 'http://x');
+    const url = new URL('http://x' + req.url);
     const m = url.pathname.match(/^\/api\/notes(?:\/(\d+))?$/);
     if (!m) return send(404, { error: 'not found' });
     const id = m[1] ? Number(m[1]) : null;

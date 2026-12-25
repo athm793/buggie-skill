@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tickets · Help desk</title>
+<style>body{font:15px system-ui;margin:0;color:#1d2433}main{max-width:760px;margin:0 auto;padding:16px}nav{padding:12px 16px;border-bottom:1px solid #d5dae3}nav a{margin-right:16px;color:#0b5d57}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid #e4e8ee;text-align:left}button{font:inherit;padding:6px 10px;border:1px solid #b7c0cd;border-radius:6px;background:#fff}button:hover{background:#eef3f3}button:focus-visible,a:focus-visible{outline:2px solid #0b5d57}</style></head>
+<body><nav aria-label="Main"><a href="/" aria-current="page">Tickets</a><a href="/settings">Settings</a></nav>
+<main><h1>Tickets</h1><p id="msg" role="status"></p><table><thead><tr><th>Subject</th><th>From</th><th>State</th><th><span aria-hidden="true"></span>Action</th></tr></thead><tbody id="rows"></tbody></table></main>
+<script>
+async function load() {
+  const list = await (await fetch('/api/tickets')).json();
+  document.querySelector('#rows').replaceChildren(...list.map((t) => { const tr = document.createElement('tr'); for (const v of [t.subject, t.from, t.closed ? 'Closed' : 'Open']) { const td = document.createElement('td'); td.textContent = v; tr.append(td); }
+    const td = document.createElement('td'); if (!t.closed) { const b = document.createElement('button'); b.textContent = 'Close ticket'; b.onclick = async () => { const r = await fetch(`/api/tickets/${t.id}/close`, { method: 'POST' }); document.querySelector('#msg').textContent = r.ok ? `Closed "${t.subject}".` : 'That ticket could not be closed. Try again.'; load(); }; td.append(b); } tr.append(td); return tr; }));
+}
+load();
+</script></body></html>

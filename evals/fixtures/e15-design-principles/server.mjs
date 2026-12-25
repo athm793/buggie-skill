@@ -8,7 +8,7 @@ const rows = Buffer.concat(Array.from({ length: 40 }, (_, y) => Buffer.concat([B
 const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 const page = (n) => readFileSync(new URL(`./public/${n}`, import.meta.url));
 createServer((req, res) => {
-  const path = new URL(req.url, 'http://x').pathname;
+  const path = new URL('http://x' + req.url).pathname;
   const send = (type, body) => { res.writeHead(200, { 'content-type': type }); res.end(body); };
   if (path === '/') return send('text/html', page('index.html'));
   if (path === '/delivery') return send('text/html', page('delivery.html'));

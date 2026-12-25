@@ -34,6 +34,10 @@
 //   - disabled controls legitimately have no :hover/:active
 window.__AUDIT = (() => {
   const px = (n) => Math.round(n);
+  // The size the person sees. A page wider than a phone makes the browser zoom out, and innerWidth and innerHeight
+  // grow with it: a 530 px wide page then looked as if it fitted, and shorter than it is.
+  const VW = () => { const w = document.documentElement.clientWidth; return w && innerWidth - w > 40 ? w : innerWidth; };
+  const VH = () => Math.round(innerHeight * VW() / innerWidth);
   const cs = (el) => getComputedStyle(el);
   // `clip: rect(0,0,0,0)` is the classic visually-hidden idiom — the element keeps a real box (so it
   // stays focusable and screen-reader visible) but paints nothing. Counting those as visible reported
@@ -54,7 +58,7 @@ window.__AUDIT = (() => {
   // A closed drawer is often parked outside the window with a transform, still "visible" to CSS. Treating it
   // as open made the probe measure a shut cart instead of the page.
   const onScreen = (el) => { const r = el.getBoundingClientRect();
-    return !el.closest("[inert]") && r.right > 1 && r.left < innerWidth - 1 && r.bottom > 1 && r.top < innerHeight - 1; };
+    return !el.closest("[inert]") && r.right > 1 && r.left < VW() - 1 && r.bottom > 1 && r.top < VH() - 1; };
   const scope = () => [...document.querySelectorAll(OVERLAY)].filter((el) => shown(el) && onScreen(el) && cs(el).opacity !== "0").pop()
     || [...document.querySelectorAll(VIEWS)].find((v) => !v.hidden && shown(v)) || document.body;
   const all = (s, r) => [...(r || scope()).querySelectorAll(s)].filter(shown);
@@ -133,8 +137,8 @@ window.__AUDIT = (() => {
             width: cs(h).width }; }) }; }); },
 
     overflow() { const out = [];
-      if (document.documentElement.scrollWidth > innerWidth + 1)
-        out.push({ sel: ":root", scrollW: document.documentElement.scrollWidth, clientW: innerWidth });
+      if (document.documentElement.scrollWidth > VW() + 1)
+        out.push({ sel: ":root", scrollW: document.documentElement.scrollWidth, clientW: VW() });
       for (const el of all("*")) if (el.scrollWidth > el.clientWidth + 1 && cs(el).overflowX === "visible")
         out.push({ sel: sel(el), scrollW: el.scrollWidth, clientW: el.clientWidth });
       return out.slice(0, 40); },
@@ -336,7 +340,7 @@ window.__AUDIT = (() => {
       const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
       const named = (el) => (el.getAttribute("aria-label") || txt(el) || "").trim();
       const HINT = "[data-tip],[data-tooltip],[title],[aria-describedby]";
-      const controls = all(INTERACTIVE), phone = Math.min(innerWidth, screen.width) < 768; // an overflowing page inflates innerWidth under mobile emulation
+      const controls = all(INTERACTIVE), phone = Math.min(VW(), screen.width) < 768; // an overflowing page inflates VW() under mobile emulation
       const labelOf = (el) => [...(el.labels || [])].map(txt).join(" ") || el.getAttribute("aria-label") || "";
       const describedBy = (el) => (el.getAttribute("aria-describedby") || "").split(/\s+/).map((i) => i && document.getElementById(i)).filter(Boolean).map(txt).join(" ");
       // Text a person sees near a field: its own wrapper, unless that wrapper holds several fields.
@@ -402,7 +406,7 @@ window.__AUDIT = (() => {
 
       // F: tables
       for (const t of all("table")) { const rows = [...t.querySelectorAll("tbody tr")], heads = [...t.querySelectorAll("thead th")];
-        if (t.getBoundingClientRect().height > innerHeight && heads.length && ![heads[0], heads[0].parentElement, t.tHead].some((h) => cs(h).position === "sticky")) add(t, "F10", "headings-scroll-away", { rows: rows.length });
+        if (t.getBoundingClientRect().height > VH() && heads.length && ![heads[0], heads[0].parentElement, t.tHead].some((h) => cs(h).position === "sticky")) add(t, "F10", "headings-scroll-away", { rows: rows.length });
         heads.forEach((h, i) => { const cells = rows.map((r) => r.cells[i]).filter((c) => c && txt(c)); if (cells.length < 3) return;
           if (/\b(id|zip|post(al)?|phone|code|year|date|#|no\.?|ref)\b/i.test(txt(h))) return;
           const nums = cells.filter((c) => /^[-+]?\s*[$€£¥₹]?\s*[\d.,]+\s*[%kKmM]?$/.test(txt(c))); if (nums.length < cells.length * 0.8) return;
@@ -477,6 +481,51 @@ window.__AUDIT = (() => {
         fields: all("input:not([type=hidden]),select,textarea").length, switches: all("[role=switch],input[type=checkbox]").filter((c) => !c.closest("tr,[role=row]")).length,
         tabBars: tabs.length, dialogsOpen: layers.length, deepestBox: deepest, controlRowsBeforeContent: rowsAbove, words: txt(root).split(" ").length } }; },
 
+    /** Phase 3.5 L21-L28 — TOO COMPLEX, TOO LONG. One screen as one audience, with the largest real content and every
+     *  optional part on: the default record hides both problems. opts.reading: an article or legal page, where length is
+     *  fine. opts.daily: selector or visible words of the first thing people come here to do every day. These have
+     *  thresholds because "it feels busy" was reported as a taste proposal and nobody acted on it. */
+    burden(opts = {}) { const hits = []; const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
+      const root = scope(), overlay = root.matches(OVERLAY), vh = VH(), box = (el) => el.getBoundingClientRect();
+      // The page may scroll inside a box instead of the window. Use whichever holds the most.
+      const scrollers = all("*").filter((e) => /auto|scroll/.test(cs(e).overflowY) && e.scrollHeight > e.clientHeight + 8 && e.clientHeight > vh * 0.5 && e.clientWidth > VW() * 0.4);
+      const holder = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0], doc = document.scrollingElement || document.documentElement;
+      const inner = holder && holder.scrollHeight > doc.scrollHeight ? holder : overlay ? root : doc, height = inner.scrollHeight, view = inner === doc ? vh : inner.clientHeight || vh;
+      const screens = Math.round(height / view * 10) / 10, offset = inner === doc ? scrollY : inner.scrollTop - box(inner).top, topOf = (el) => px(box(el).top + offset);
+      const inRow = (c) => c.closest("tbody tr,li,[role=row],[role=listitem],nav"), ctr = all(INTERACTIVE).filter((c) => !c.parentElement?.closest("button,a[href],label button"));
+      const outside = ctr.filter((c) => !inRow(c));
+      // Rows of tabs, and rows of joined switches that look the same to the person using them.
+      const TABS = "[role=tablist],[class~=tabs],[class*=tab-list],[class*=tablist],[class*=segment],[role=radiogroup]";
+      const bars = all(TABS).filter((t) => !t.parentElement.closest(TABS) && !inRow(t) && [...t.querySelectorAll("button,a,[role=tab],[role=radio],label")].filter(shown).length > 1);
+      const barItems = bars.map((t) => { const real = [...t.querySelectorAll("[role=tab]")].filter(shown); return (real.length ? real : [...t.querySelectorAll("button,a")].filter(shown)).length; });
+      const stacked = bars.filter((b) => topOf(b) < view * 1.5).length, peers = Math.max(0, ...barItems);
+      const find = (d) => { try { const e = [...root.querySelectorAll(d)].find(shown); if (e) return e; } catch {} return ctr.find((c) => (c.getAttribute("aria-label") || txt(c)).toLowerCase().includes(String(d).toLowerCase())); };
+      const daily = opts.daily ? find(opts.daily) : null, dailyTop = daily ? topOf(daily) : null;
+      // The same words on several headings or controls that are not rows of a list.
+      const names = new Map(); for (const e of [...all("h1,h2,h3,h4,legend"), ...outside.filter((c) => c.matches("button,a,[role=tab]"))]) { const k = txt(e).toLowerCase(); if (k.length > 2 && k.length < 40) names.set(k, (names.get(k) || 0) + 1); }
+      const repeated = [...names].filter(([, n]) => n > 2).map(([k, n]) => `${k} x${n}`);
+      const optional = all("section,fieldset,details,[class*=card],[class*=panel],[class*=block]").filter((e) => !e.parentElement.closest("section,fieldset,details,[class*=card],[class*=panel],[class*=block]") && box(e).height > 40).length;
+      // What makes the page long: the deepest group of like items that still holds most of the height.
+      let longest = null; for (const e of all("*")) { const kids = [...e.children].filter(shown); if (kids.length < 5) continue; const tag = kids[0].tagName; if (kids.filter((k) => k.tagName === tag).length < kids.length * 0.7) continue;
+        const h = Math.max(e.scrollHeight, box(e).height); if (h > view && (!longest || h > longest.px * 0.6)) longest = { sel: sel(e), items: kids.length, px: px(h) }; }
+      // Things needed all the way down that stay at one end.
+      const stays = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) if (/fixed|sticky/.test(cs(p).position)) return true; return inner !== doc && !inner.contains(e); };
+      const NEED = /^(save|save changes|publish|next|continue|submit|done|apply|update|previous|back to top)\b/i;
+      const lost = screens > 2 ? ctr.filter((c) => !inRow(c) && NEED.test(txt(c) || c.getAttribute("aria-label") || "") && !stays(c)) : [];
+      const picker = screens > 2 ? bars.filter((b, i) => barItems[i] > 2 && !stays(b)) : [];
+      const over = (row, kind, value, limit, extra = {}) => hits.push({ row, kind, value, limit, ...extra });
+      if (stacked >= 3) over("L21", "stacked-rows-of-tabs", stacked, 2, { sels: bars.slice(0, 5).map(sel) });
+      if (peers > 7) over("L22", "too-many-tabs-side-by-side", peers, 7);
+      if (opts.daily && !daily) over("L23", "daily-tool-not-found", 0, 1, { looked: opts.daily }); else if (dailyTop !== null && dailyTop > view) over("L23", "daily-tool-below-first-screen", dailyTop, view);
+      if (outside.length >= 40) over("L24", "too-many-controls", outside.length, 39);
+      if (repeated.length) over("L25", "same-name-used-again", repeated.length, 0, { names: repeated.slice(0, 6) });
+      if (!opts.reading && screens > 4) over("L26", "page-too-long", screens, 4, { because: longest });
+      if (lost.length) over("L27", "needed-control-scrolls-away", lost.length, 0, { names: [...new Set(lost.map((c) => txt(c).slice(0, 24)))].slice(0, 5) });
+      if (picker.length && !opts.reading) over("L28", "picker-scrolls-away", picker.length, 0, { sels: picker.slice(0, 3).map(sel) });
+      // Three limits passed on one screen, or a page over ten screens, is what people call unusable.
+      const big = hits.filter((h) => h.row !== "L25").length, severity = big >= 3 || (!opts.reading && screens > 10) ? "HIGH" : big ? "MEDIUM" : hits.length ? "LOW" : null;
+      return { numbers: { height: px(height), screens, controlsOutsideRows: outside.length, controlsTotal: ctr.length, tabRowsStacked: stacked, mostTabsInARow: peers, dailyTop, blocks: optional, repeatedNames: repeated.length, longest }, hits, severity }; },
+
     /** Phase 3.6 DESIGN PRINCIPLES — the measurable rows of phases/design-principles.md. Candidates, not verdicts. */
     principles() { const out = []; const add = (el, row, kind, extra = {}) => out.push({ sel: typeof el === "string" ? el : sel(el), row, kind, ...extra });
       const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
@@ -515,10 +564,10 @@ window.__AUDIT = (() => {
       // V11: slow interface movement, on controls and overlays only (a scroll reveal is not a response).
       for (const el of all(INTERACTIVE)) { const d = Math.max(...cs(el).transitionDuration.split(",").map((t) => parseFloat(t) * (/ms/.test(t) ? 1 : 1000))); if (d > 500) add(el, "V11", "slow-response-animation", { ms: d }); }
       // V12: how much of the window fixed bars take. Counts each covered pixel row once.
-      if (!inOverlay) { const rows = new Set(); for (const el of document.querySelectorAll("body *")) { const s = cs(el); if (!/fixed|sticky/.test(s.position) || !shown(el) || s.opacity === "0" || s.pointerEvents === "none") continue; let r = box(el); if (s.position === "sticky") { if (r.top > innerHeight) continue; // where it will sit once the page scrolls
-            if (s.top !== "auto") r = { width: r.width, height: r.height, top: parseFloat(s.top), bottom: parseFloat(s.top) + r.height }; else if (s.bottom !== "auto") r = { width: r.width, height: r.height, top: innerHeight - r.height, bottom: innerHeight }; else continue; }
-          if (r.width < innerWidth * 0.8 || r.height > innerHeight * 0.8 || (r.top > 2 && r.bottom < innerHeight - 2)) continue; for (let y = Math.max(0, px(r.top)); y < Math.min(innerHeight, r.bottom); y++) rows.add(y); }
-        if (rows.size > innerHeight * 0.25) add(":root", "V12", "fixed-bars-eat-the-screen", { percent: px(100 * rows.size / innerHeight) }); }
+      if (!inOverlay) { const rows = new Set(); for (const el of document.querySelectorAll("body *")) { const s = cs(el); if (!/fixed|sticky/.test(s.position) || !shown(el) || s.opacity === "0" || s.pointerEvents === "none") continue; let r = box(el); if (s.position === "sticky") { if (r.top > VH()) continue; // where it will sit once the page scrolls
+            if (s.top !== "auto") r = { width: r.width, height: r.height, top: parseFloat(s.top), bottom: parseFloat(s.top) + r.height }; else if (s.bottom !== "auto") r = { width: r.width, height: r.height, top: VH() - r.height, bottom: VH() }; else continue; }
+          if (r.width < VW() * 0.8 || r.height > VH() * 0.8 || (r.top > 2 && r.bottom < VH() - 2)) continue; for (let y = Math.max(0, px(r.top)); y < Math.min(VH(), r.bottom); y++) rows.add(y); }
+        if (rows.size > VH() * 0.25) add(":root", "V12", "fixed-bars-eat-the-screen", { percent: px(100 * rows.size / VH()) }); }
 
       // X6: right-to-left text laid out left to right
       const RTL = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC]/g;
@@ -557,8 +606,8 @@ window.__AUDIT = (() => {
         overflow: this.overflow(), feedback: this.feedback(), titles: this.titles(),
         shadows: this.shadows(), tells: this.tells(), cls: this.cls(), fit: this.fit(), qol: this.qol(), ease: this.ease() };
       const nest = this.nesting(); raw.nesting = nest.hits; const pr = this.principles(); raw.principles = pr.hits;
-      const r = { id, url: location.href, hash: location.hash, vw: innerWidth, vh: innerHeight,
-        tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand(), load: { ...nest.load, textSizes: pr.textSizes, leftEdges: pr.leftEdges, loneEdges: pr.loneEdges } };
+      const r = { id, url: location.href, hash: location.hash, vw: VW(), vh: VH(),
+        tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand(), burden: this.burden(CFG.burden || {}), load: { ...nest.load, textSizes: pr.textSizes, leftEdges: pr.leftEdges, loneEdges: pr.loneEdges } };
       for (const [k, v] of Object.entries(raw)) r[k] = this.group(v);
       r.counts = Object.fromEntries(Object.entries(r).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.length]));
       r.instances = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v.length]));

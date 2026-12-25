@@ -41,11 +41,11 @@ If you were given **project learnings**, check the cited guard still exists and 
 
 ## Output contract
 
-Return **only** this JSON object — no prose, no markdown fence. Your final message *is* the return value.
+Return **only** this JSON object (an array of them, one per claim, when you were given several) — no prose, no markdown fence. Your final message *is* the return value.
 
 ```json
 {
-  "fingerprint": "<the fingerprint you were given>",
+  "id": "<the id or fingerprint you were given, copied exactly>",
   "lens": "reachability|upstream-guard|reproduction",
   "verdict": "REFUTED|UPHELD|UNDECIDED",
   "reason": "one sentence: the specific guard/constraint/path that settles it, or what blocked you",

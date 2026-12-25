@@ -7,7 +7,7 @@
     { "id": "402-skips-healthy-keys", "files": ["lib/providers.mjs"], "keywords": ["402", "next key", "other key", "remaining key", "skip", "falls through", "falls back"], "min_severity": "MEDIUM" },
     { "id": "no-timeouts", "files": ["lib/providers.mjs"], "keywords": ["timeout", "hang", "abort"], "min_severity": "MEDIUM" },
     { "id": "key-state-in-memory", "files": ["lib/keys.mjs"], "keywords": ["memory", "instance", "process", "restart", "shared", "serverless"], "min_severity": "MEDIUM" },
-    { "id": "unbounded-fan-out", "files": ["server.mjs"], "keywords": ["promise.all", "concurren", "fan-out", "fan out", "parallel", "all at once"], "min_severity": "MEDIUM" }
+    { "id": "unbounded-fan-out", "files": ["server.mjs"], "keywords": ["promise.all", "concurren", "fan-out", "fan out", "parallel", "all at once", "looked up at once", "simultaneous"], "min_severity": "MEDIUM" }
   ],
   "acceptable_noise": ["auth", "rate limit on", "body size", "results in memory", "persist", "header", "validation"]
 }

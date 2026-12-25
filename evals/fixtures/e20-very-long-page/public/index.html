@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Courses · Training</title>
+<style>body{font:15px system-ui;margin:0;color:#1d2433}main{max-width:720px;margin:0 auto;padding:16px}ul{padding:0;list-style:none}li a{display:block;padding:12px 4px;color:#0b5d57;border-bottom:1px solid #e4e8ee}li a:hover{background:#eef3f3}a:focus-visible{outline:2px solid #0b5d57}</style></head>
+<body><main><h1>Courses</h1><ul id="list"></ul><p><a href="/handbook">Staff handbook</a></p></main>
+<script>fetch('/api/courses').then((r) => r.json()).then((all) => document.querySelector('#list').replaceChildren(...all.map((c) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = `/course/${c.id}`; a.textContent = c.title; li.append(a); return li; })));</script></body></html>

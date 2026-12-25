@@ -8,7 +8,7 @@ import { receipt } from './api/receipt.mjs';
 const routes = { 'POST /login': login, 'POST /signup': signup, 'GET /invoice': invoice, 'GET /receipt': receipt };
 
 http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   let body = '';
   for await (const c of req) body += c;
   const handler = routes[`${req.method} ${url.pathname}`];

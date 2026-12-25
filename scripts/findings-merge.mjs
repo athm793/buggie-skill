@@ -12,6 +12,8 @@
 //              each either a bare array of findings or {findings:[...]}.
 // --stdin      one JSON value: an array of findings (each may carry "agent"),
 //              or an object mapping agent name -> array.
+// --feature F02   one feature of a feature-by-feature run: only this feature's findings are replaced and compared;
+//              the other features' stay in findings-latest.json
 // --dry        do not write .buggie/findings-latest.json
 // --ci         exit 1 if any actionable (non-baselined) CRITICAL/HIGH survives
 // --causes <f> root-causes.json ([{id,title,mechanism,systemic_fix,members:[fingerprint]}]):
@@ -26,7 +28,7 @@ import { summarise as summariseLearnings } from './learnings.mjs';
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
-const VALUE_FLAGS = new Set(['--in', '--causes']);
+const VALUE_FLAGS = new Set(['--in', '--causes', '--feature']);
 const positional = argv.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.has(argv[i - 1]));
 const ROOT = positional[0] ? positional[0].replace(/\\/g, '/').replace(/\/$/, '') : '.';
 const inDirIdx = argv.indexOf('--in');
@@ -35,6 +37,7 @@ const AS_JSON = flags.has('--json');
 const CI = flags.has('--ci');
 const DRY = flags.has('--dry');
 const STATE = join(ROOT, '.buggie');
+const FEATURE = argv.includes('--feature') ? argv[argv.indexOf('--feature') + 1] : null;
 const causesIdx = argv.indexOf('--causes');
 const CAUSES = causesIdx >= 0 ? argv[causesIdx + 1] : null;
 
@@ -134,13 +137,15 @@ function collectInput() {
     console.error(`findings-merge: cannot read --in dir: ${IN_DIR}`);
     process.exit(2);
   }
+  const left = new Map(); // records that aren't findings (signatures, promises): said out loud, in case one was
   for (const file of files) {
     const agent = basename(file, '.json');
     const parsed = readJson(join(IN_DIR, file), null);
     if (!parsed) { console.error(`findings-merge: skipping unparseable ${file}`); continue; }
-    const arr = Array.isArray(parsed) ? parsed : parsed.findings || [];
+    const arr = (Array.isArray(parsed) ? parsed : parsed.findings || []).filter((f) => { if (!f || typeof f !== 'object') return false; if (/^(COVERAGE|TASK_CHECK)$/i.test(f.type || '')) return true; f.claim ||= f.title || f.summary; return !!(f.claim && f.severity) || (left.set(file, (left.get(file) || 0) + 1), false); });
     for (const f of arr) out.push({ agent, finding: f });
   }
+  for (const [file, n] of left) console.error(`findings-merge: ${n} record(s) in ${file} have no claim or no severity and were left out`);
   return out;
 }
 
@@ -240,6 +245,8 @@ const learnings = summariseLearnings(ROOT);
 
 const prev = readJson(join(STATE, 'findings-latest.json'), []);
 const prevList = Array.isArray(prev) ? prev : prev.findings || [];
+const otherFeatures = FEATURE ? prevList.filter((e) => e.feature !== FEATURE) : [];
+if (FEATURE) for (const f of merged) f.feature = FEATURE;
 const prevSet = new Map(prevList.map((e) => [e.fingerprint, e]));
 
 const actionable = [];
@@ -258,7 +265,7 @@ for (const f of merged) {
 }
 
 const currentSet = new Set(merged.map((f) => f.fingerprint));
-const resolved = prevList.filter((e) => !currentSet.has(e.fingerprint));
+const resolved = prevList.filter((e) => !currentSet.has(e.fingerprint) && !otherFeatures.includes(e));
 
 const summary = {
   total: merged.length,
@@ -276,14 +283,6 @@ const summary = {
   learnings: { total: learnings.total, holds: learnings.holds, unchecked: learnings.unchecked, stale: learnings.stale },
 };
 
-if (!DRY) {
-  try {
-    if (!existsSync(STATE)) mkdirSync(STATE, { recursive: true });
-    writeFileSync(join(STATE, 'findings-latest.json'), JSON.stringify(merged, null, 2));
-  } catch (e) {
-    console.error(`findings-merge: could not write state (${e.message}) — continuing`);
-  }
-}
 
 // ---------- twin families, promises, depth ----------
 
@@ -328,7 +327,9 @@ summary.executedBy = coverage.filter((c) => (c.executed || []).length).map((c) =
 
 let rootCauses = null;
 if (CAUSES) {
-  const raw = readJson(CAUSES, null);
+  const file = existsSync(CAUSES) ? CAUSES : join(ROOT, CAUSES); // a path like .buggie/root-causes.json is meant from the app's folder
+  if (!existsSync(file)) { console.error(`findings-merge: no such file: ${CAUSES}`); process.exit(2); }
+  const raw = readJson(file, null);
   const list = Array.isArray(raw) ? raw : raw?.causes || [];
   if (!raw) console.error(`findings-merge: cannot read --causes ${CAUSES}`);
   const actionableFp = new Map(actionable.map((f) => [f.fingerprint, f]));
@@ -355,6 +356,16 @@ if (CAUSES) {
   rootCauses = { clusters, unclustered };
   summary.rootCauses = clusters.filter((c) => c.valid).length;
   summary.unclustered = unclustered.length;
+}
+
+// Saved last, so each finding carries its root cause.
+if (!DRY) {
+  try {
+    if (!existsSync(STATE)) mkdirSync(STATE, { recursive: true });
+    writeFileSync(join(STATE, 'findings-latest.json'), JSON.stringify([...otherFeatures.filter((e) => !currentSet.has(e.fingerprint)), ...merged], null, 2));
+  } catch (e) {
+    console.error(`findings-merge: could not write state (${e.message}) — continuing`);
+  }
 }
 
 // ---------- output ----------

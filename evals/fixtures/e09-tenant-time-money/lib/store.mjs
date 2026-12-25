@@ -21,5 +21,6 @@ export const invoices = [
 ];
 
 export function session(req) {
-  return sessions[req.headers['x-session']] || null;
+  const id = req.headers['x-session'];
+  return Object.hasOwn(sessions, id ?? '') ? sessions[id] : null;
 }

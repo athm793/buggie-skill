@@ -15,6 +15,7 @@ Execute these sections of `~/.claude/commands/buggie.md` against the file set yo
 - **Phase 1b — Data integrity**: transactions, idempotency, unique constraints behind "no duplicates" UX.
 - **Phase 1.5b — Migration reversibility**: irreversible `DROP`, `NOT NULL` without default, dropped index.
 - **Phase 2.5a — static perf**: DB calls inside loops (N+1), fetch-then-filter-in-JS, unbounded responses, per-row writes without a wrapping transaction.
+- **Transactions that wait for a second connection.** Run `node ~/.claude/buggie/scripts/tx-scan.mjs <root>` (or read its output in the evidence) and open every hit, helpers included. Prove a real one on scratch with more requests at once than the pool has connections.
 - **Phase 1.7 — Data over its lifetime**, all of `~/.claude/buggie/phases/data-lifecycle.md`: tenant isolation (T1–T6, including the two-tenant leak drill on scratch), schema changes under live traffic (M1–M6), backups and restore (B1–B5, including a restore drill on scratch where possible), privacy and data rights (P1–P6), and time and money (Z1–Z6, including running calendar logic under two time zones).
 
 Read that file. Do not work from memory.

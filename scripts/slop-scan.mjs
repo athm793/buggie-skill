@@ -40,7 +40,7 @@ const TELLS = [
     res: [/\bblur-3xl\b/, /radial-gradient\([^)]*(?:circle|ellipse)[^)]*(?:purple|violet|pink|blue)/i],
     note: 'Remove, or keep one subtle brand-hue element.' },
   { id: 'placeholder', sev: 'med', label: 'Placeholder content shipped',
-    res: [/lorem ipsum/i, /\bYour Company\b/, /\bAcme\b/, /href=["']#["']/],
+    res: [/lorem ipsum/i, /\bYour Company\b/, />[^<]*\bAcme\b[^<]*</, /href=["']#["']/],
     note: 'Ship real content or remove the section.' },
   { id: 'generic-copy', sev: 'med', label: 'Generic AI marketing copy',
     res: [/\b(?:Unlock|Supercharge|Seamless(?:ly)?|Effortless(?:ly)?|Elevate|Transform your)\b/],

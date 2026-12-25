@@ -12,7 +12,7 @@
 // Every other MEDIUM+ finding is a possible false alarm unless it mentions an
 // "acceptable_noise" keyword (real but out-of-scope issues such as rate limiting).
 
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const argv = process.argv.slice(2);
@@ -71,6 +71,12 @@ if (expected.expect_cluster) {
   cluster = { ok: !!c, by: c ? `${c.id}: ${c.title} (${c.members.length} members)` : `${causes.length} cluster(s) written, none matched` };
 }
 
+// Sub-screens: on the map, and opened with a picture that exists.
+const map = read(join(dir, '.buggie', 'feature-map.json'), null);
+const shots = []; const dig = (d, depth) => { let es = []; try { es = readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { const p = join(d, e.name); if (e.isDirectory()) { if (depth) dig(p, depth - 1); } else if (e.name.endsWith('.json')) { const v = read(p, null); for (const r of Array.isArray(v) ? v : v ? [v] : []) for (const s of r?.rows || r?.screens || []) if (s?.shot && [s.shot, join(d, s.shot), join(d, 'screens', s.shot), join(d, '..', s.shot), join(d, '..', 'screens', s.shot)].some((x) => { try { return statSync(x).size > 500; } catch { return false; } })) shots.push(s.id); } } };
+dig(join(dir, '.buggie'), 3);
+const screens = (expected.expect_screens || []).map((e) => { const row = (map?.features || []).flatMap((f) => f.screens).find((s) => norm(s.name).includes(norm(e.name))); return { name: e.name, onMap: !!row, ok: !!row && (!e.must_be_opened || shots.includes(row.id)) }; });
+
 const found = hits.filter((h) => h.found).length;
 const total = hits.length;
 const checks = [
@@ -78,12 +84,13 @@ const checks = [
   ...wrongly.map((w) => !w.flagged),
   ...(twins ? [twins.ok] : []),
   ...(cluster ? [cluster.ok] : []),
+  ...screens.map((s) => s.ok),
 ];
 const passed = checks.filter(Boolean).length;
 const result = {
   scenario: expected.scenario,
   recall: total ? `${found}/${total}` : 'n/a (clean fixture)',
-  hits, wronglyFlagged: wrongly, twins, cluster,
+  hits, wronglyFlagged: wrongly, twins, cluster, screens,
   falseAlarms: falseAlarms.map((f) => `${f.fingerprint} ${f.severity} ${f.file}: ${f.claim}`),
   acceptedNoise: noise,
   score: `${passed}/${checks.length} checks, ${falseAlarms.length} false alarm(s)`,
@@ -95,5 +102,6 @@ for (const h of hits) console.log(`  ${h.found ? 'FOUND ' : 'MISSED'}  ${h.id}${
 for (const w of wrongly) console.log(`  ${w.flagged ? 'WRONG ' : 'QUIET '}  ${w.id}${w.by ? '  — ' + w.by : ''}`);
 if (twins) console.log(`  ${twins.ok ? 'TWINS ' : 'NO-TWIN'} ${twins.found} finding(s) carry variant_of (need ${twins.required})`);
 if (cluster) console.log(`  ${cluster.ok ? 'CAUSE ' : 'NOCAUSE'} ${cluster.by}`);
+for (const s of screens) console.log(`  ${s.ok ? 'OPENED' : s.onMap ? 'UNOPENED' : 'NOT-ON-MAP'}  ${s.name}`);
 for (const f of result.falseAlarms) console.log(`  FALSE?  ${f}`);
 console.log(`\n  ${result.score} · ${noise} other real-but-out-of-scope finding(s) not counted\n`);

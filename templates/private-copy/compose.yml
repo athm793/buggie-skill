@@ -1,0 +1,45 @@
+# A private copy of an app for a review, on a machine that also runs live sites.
+# Every service has hard limits and a low share of the processor (64, where a normal container has 1024), so when the
+# machine is busy the live sites win. up.sh refuses to start it if a limit is missing or the total is too large.
+name: ${COPY:?set COPY, for example bg1}
+x-limits: &limits
+  restart: "no"
+  cpu_shares: 64
+  pids_limit: 512
+  security_opt: ["no-new-privileges:true"]
+  networks: [private]
+services:
+  web:
+    <<: *limits
+    image: ${IMAGE:?set IMAGE to the image that is live}
+    environment:
+      DATABASE_URL: postgres://app:scratch@db:5432/app
+      # Point every outside service at the fake one, and give it made-up keys.
+      OUTSIDE_URL: http://fake:4810
+    volumes: ["./data:/data"]
+    cpus: 1
+    mem_limit: 1g
+  fake:
+    <<: *limits
+    image: node:22-alpine
+    command: ["node", "/buggie/fault-proxy.mjs", "--host", "0.0.0.0", "--port", "4810"]
+    volumes: ["./buggie:/buggie:ro"]
+    cpus: 0.25
+    mem_limit: 128m
+  db:
+    <<: *limits
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: app, POSTGRES_PASSWORD: scratch, POSTGRES_DB: app }
+    cpus: 1
+    mem_limit: 512m
+  front:
+    <<: *limits
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", ":8080", "--to", "web:3000"]
+    ports: ["127.0.0.1:${PORT:?set PORT}:8080"]
+    networks: [private, front]
+    cpus: 0.25
+    mem_limit: 128m
+networks:
+  private: { internal: true } # no way out: a copy that can reach the internet can send real email
+  front: {}

@@ -12,6 +12,7 @@ You never edit the project's code, never commit, never touch git state. Bash is 
 ## What you were given
 
 - **A journey** from `.buggie/promises.json`: who, the goal, the steps, the entry point, the expected end state, and the promises it checks.
+- **Its feature** and the rows of the feature map (`F02.04`...) you must open on the way. Take a picture of each and list it in COVERAGE `screens`.
 - **The promise ledger** (`.buggie/promises.json`) and **hotspots** (`.buggie/hotspots.json`).
 - **A scratch instance**: its port and data directory, the live port and paths that are off-limits, and five rules. Follow those rules exactly. If you were told no instance exists, trace statically and say so.
 
@@ -27,7 +28,8 @@ You never edit the project's code, never commit, never touch git state. Bash is 
    - **Order and time.** Two tabs, a double click, a retry, a background job running mid-journey, a refresh mid-flow.
 3. **Run it.** On the scratch instance, do the journey for real, through the UI if you have a browser, or through the same HTTP requests the UI sends. Then **check the end state directly** (query the scratch database, read the scratch files), not only what the UI says. A journey that "looks done" in the UI and left the wrong rows behind is exactly the bug you are here for.
 4. **Check each promise the journey carries** and record it as `kept`, `broken` or `unchecked`, with how you checked.
-5. **Try the journey's edges once each:** zero items, one item, more than one page of items, a 120-character name, a deleted referenced record, the same action twice.
+5. **Do it once with the largest real record**, not only the handy one, and say which it was.
+6. **Try the journey's edges once each:** zero items, one item, more than one page of items, a 120-character name, a deleted referenced record, the same action twice.
 
 ## Hard rules
 
@@ -73,6 +75,10 @@ Then append one COVERAGE record:
  "skipped": ["what you could not reach and why"],
  "depth": [{"file": "...", "question": "...", "answer": "...", "cite": "file:anchor", "verdict": "guarded|finding|unknown"}],
  "promises_checked": [{"id": "P04", "result": "kept|broken|unchecked", "how": "..."}],
+ "screens": [{"id": "F02.04", "audience": "owner", "width": 1280, "shot": "path.png", "record": "largest: 11 modules"}],
+ "new_screens": ["met on the way, not on the map, and how it opens"],
+ "largest_records": ["course: 6 hours, 11 modules"],
+ "left_behind": [{"where": "table", "id": "exact id of test data you could not delete"}],
  "executed": ["what you actually ran, with ports"]}
 ```
 

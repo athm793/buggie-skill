@@ -1,6 +1,6 @@
 export const meta = {
   name: 'buggie-ultra',
-  description: 'Full-firm code review: parallel specialists, 3-lens adversarial verification per finding, completeness loop until two dry rounds',
+  description: 'Deepest review of one feature (or the whole app): parallel specialists, 3-lens adversarial verification per finding, completeness loop until two dry rounds',
   whenToUse: 'Invoked by /buggie --ultra. Expects the main thread to have already run Phase 0 (green baseline, scanners, work-list, roster) and to pass the roster in args.',
   phases: [
     { title: 'Hunt', detail: 'each specialist reviews its own file set' },
@@ -23,6 +23,8 @@ export const meta = {
 //   scratch     one paragraph: scratch port + data dir, off-limits live port/paths, and the
 //               five Phase 0g rules VERBATIM ('' if no instance could be stood up)
 //   roster      may include flow-tracer units (one per journey) and should
+//   feature     one feature from the map: its object from "features" in .buggie/feature-map.json (null with --whole-app)
+//   screens     path to screens.json from screen-check.mjs ('' if there is no UI)
 //   signatures  optional [{of, mistake, shape, search, not_a_twin_if, scope}] — normally
 //               built by this script from confirmed findings; pass to override
 // ---------------------------------------------------------------------------
@@ -31,9 +33,13 @@ const A = args || {}
 const ROOT = A.root || '.'
 const ROSTER = Array.isArray(A.roster) ? A.roster : []
 const MAX_ROUNDS = A.maxRounds || 4
+const FEATURE = A.feature && A.feature.id ? A.feature : null
+const FEATURE_ROWS = FEATURE ? (FEATURE.screens || []).filter((s) => !s.na).map((s) => `${s.id} ${s.kind}: ${s.name} (${s.how}${s.needs ? '; open ' + s.needs : ''}; seen by ${(s.audiences || ['?']).join(', ')})`).join('\n') || `no screens; files: ${(FEATURE.files || []).join(', ')}` : ''
 const VERIFY_CAP = 40 // per specialist; anything dropped is logged, never silent
 const TWIN_CAP = 12 // signatures hunted; the rest are logged
 
+// The number people are told comes from the roster itself.
+log(`Crew: ${ROSTER.length} specialist${ROSTER.length === 1 ? '' : 's'}${FEATURE ? ` on ${FEATURE.id} ${FEATURE.name}` : ' on the whole app'}`)
 if (!ROSTER.length) {
   log('No roster supplied — nothing to staff. Pass args.roster from the buggie main thread.')
   return { findings: [], coverage: [], rounds: 0, error: 'empty-roster' }
@@ -66,6 +72,9 @@ const FINDINGS_SCHEMA = {
           promise: { type: 'string' },
           journey: { type: 'string' },
           variant_of: { type: 'string' },
+          screen: { type: 'string' },
+          is_defect: { type: 'boolean' },
+          check: { type: 'string' },
         },
       },
     },
@@ -88,6 +97,12 @@ const FINDINGS_SCHEMA = {
         },
         promises_checked: { type: 'array', items: { type: 'object' } },
         executed: { type: 'array', items: { type: 'string' } },
+        screens: { type: 'array', items: { type: 'object', required: ['id', 'audience', 'width', 'shot'], properties: { id: { type: 'string' }, audience: { type: 'string' }, width: { type: 'number' }, shot: { type: 'string' }, record: { type: 'string' } } } },
+        effort_budget: { type: 'array', items: { type: 'object' } },
+        matrix: {}, principles: {}, environments: {}, compared_with: {},
+        new_screens: { type: 'array', items: { type: 'string' } },
+        largest_records: { type: 'array', items: { type: 'string' } },
+        left_behind: { type: 'array', items: { type: 'object', required: ['where', 'id'], properties: { where: { type: 'string' }, id: { type: 'string' } } } },
         journey: { type: 'string' },
         result: { type: 'string' },
       },
@@ -128,6 +143,10 @@ const GAPS_SCHEMA = {
       },
     },
     distrusted_empties: { type: 'array', items: { type: 'object' } },
+    shallow: { type: 'array', items: { type: 'object' } },
+    unchecked_promises: { type: 'array', items: { type: 'string' } },
+    unjudged_screens: { type: 'array', items: { type: 'object' } },
+    untraced_journeys: { type: 'array', items: { type: 'object' } },
     dry: { type: 'boolean' },
   },
 }
@@ -138,6 +157,9 @@ const SHARED = [
   A.scanners ? `Shared deterministic scanner output (already run for you, do not re-run): ${A.scanners}` : '',
   A.promises ? `Promise ledger and journeys: ${A.promises}. Check the promises that touch your files before the pattern checklist; tag findings with "promise".` : 'No promise ledger was written — say so in your coverage record.',
   A.hotspots ? `History hotspots: ${A.hotspots}. Do your hotspots first, and give each one a cited depth entry.` : '',
+  FEATURE ? `This pass is about ONE feature: ${FEATURE.id} ${FEATURE.name}. Anything you notice elsewhere is one line in "skipped". Its screens and sub-screens:\n${FEATURE_ROWS}\nOpen every row your brief gives you, with the largest real record and every optional part on. Return each under "screens" with a picture on disk, and what isn't listed under "new_screens".` : '',
+  A.screens ? `Every sub-screen was already opened and measured: ${A.screens}. Limits passed (L21-L28 in ease-of-use.md) are defects, never proposals.` : '',
+  'Test data you cannot delete goes in "left_behind" with its exact id. The main thread deletes it.',
   A.scratch ? `Scratch instance (run what you read; obey every rule):\n${A.scratch}` : 'No scratch instance could be stood up: trace statically and list what you could not run in "skipped".',
   'Your coverage record must include "depth" entries (question, answer, cite, verdict) for every hotspot or high-risk file in your set.',
   'Return the structured object you were asked for. No prose.',
@@ -365,6 +387,7 @@ while (dry < 2 && round < MAX_ROUNDS) {
       '',
       A.promises ? `Promise ledger: ${A.promises}` : 'No promise ledger.',
       A.hotspots ? `Hotspots: ${A.hotspots}` : 'No hotspots.',
+      FEATURE ? `The feature under review: ${FEATURE.id} ${FEATURE.name}. Its rows:\n${FEATURE_ROWS}\nBuild the table main screen x audience x computer/phone from the "screens" records${A.screens ? ' and ' + A.screens : ''}. An empty cell, a row with no picture, or a missing largest record is a HIGH gap.` : '',
       'Enumerate the repo yourself from the filesystem and name what was never inspected. Check depth entries on every hotspot and risky file (open the cites), unchecked promises, and untraced journeys. Be specific enough that each gap can be handed to one agent with a file set.',
     ].join('\n'),
     { agentType: 'completeness-critic', label: `completeness:round-${round}`, phase: 'Completeness', schema: GAPS_SCHEMA }
@@ -415,5 +438,5 @@ return {
   signatures,
   converged: dry >= 2,
   specialists: ROSTER.map((u) => u.agent),
-  note: 'Write each agent\'s findings to .buggie/run-<stamp>/<agent>.json and run findings-merge.mjs over that directory — do not fingerprint or dedupe by hand.',
+  note: 'Write each agent\'s findings to .buggie/run-<stamp>/agents/<agent>.json and run findings-merge.mjs over that agents folder (with --feature for one feature) — do not fingerprint or dedupe by hand.',
 }

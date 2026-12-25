@@ -88,7 +88,7 @@ Then repeat a small run with each of these, one at a time, since they find what 
 **3. Compare.**
 
 ```bash
-node ~/.claude/buggie/scripts/limit-check.mjs calls.jsonl --limits .buggie/limits.json
+node ~/.claude/buggie/scripts/limit-check.mjs calls.jsonl --limits "<run>/limits.json" --ci   # --ci: exit 1 when a limit was broken
 ```
 
 It reports, per vendor and key: the highest rate in any window, the most calls at once, the share of the allowance used, refusals, calls sent before `Retry-After` had passed, how many processes shared the key, and what the vendor's own headers said. A limit in the table that differs from the header is itself a finding (VL1).

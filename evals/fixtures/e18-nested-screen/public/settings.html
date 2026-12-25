@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Settings · Help desk</title>
+<style>body{font:15px system-ui;margin:0;color:#1d2433}main{max-width:760px;margin:0 auto;padding:16px}nav{padding:12px 16px;border-bottom:1px solid #d5dae3}nav a{margin-right:16px;color:#0b5d57}label{display:block;margin:12px 0 4px}input{font:inherit;padding:7px;border:1px solid #8a95a5;border-radius:6px;width:280px;max-width:100%;box-sizing:border-box}button{font:inherit;padding:7px 12px;border:1px solid #b7c0cd;border-radius:6px;background:#fff;margin-top:12px}button:hover{background:#eef3f3}[role=tab][aria-selected=true]{background:#0b5d57;color:#fff}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #0b5d57}[hidden]{display:none}</style></head>
+<body><nav aria-label="Main"><a href="/">Tickets</a><a href="/settings" aria-current="page">Settings</a></nav>
+<main><h1>Settings</h1>
+<div role="tablist" aria-label="Settings"><button role="tab" aria-selected="true" aria-controls="general">General</button> <button role="tab" aria-selected="false" aria-controls="people">People</button> <button role="tab" aria-selected="false" aria-controls="data">Data</button></div>
+<p id="msg" role="status"></p>
+<section id="general" role="tabpanel"><h2>General</h2><form data-to="/api/settings"><label for="dn">Desk name</label><input id="dn" name="deskName" required><label for="rt">Reply address</label><input id="rt" name="replyTo" type="email" required><br><button>Save desk details</button></form></section>
+<section id="people" role="tabpanel" hidden><h2>People</h2><ul id="members"></ul><form data-to="/api/members"><label for="nm">Add a person</label><input id="nm" name="name" required><br><button>Add person</button></form></section>
+<section id="data" role="tabpanel" hidden><h2>Data</h2>
+  <div id="data-home"><p>12 tickets stored.</p><button id="open-storage">Storage</button></div>
+  <div id="storage" data-panel="storage" hidden><h3>Storage</h3><p>Tickets use 1 MB.</p><button id="open-retention">Retention rules</button></div>
+  <div id="retention" data-panel="retention" hidden><h3>Retention rules</h3><form id="rf"><label for="days">Keep closed tickets for (days, up to 365)</label><input id="days" name="days" type="number" min="1" max="365" required><br><button>Save rule</button></form></div>
+</section></main>
+<script>
+const $ = (q) => document.querySelector(q), say = (t) => { $('#msg').textContent = t; };
+const show = (id) => { for (const d of ['data-home', 'storage', 'retention']) $('#' + d).hidden = d !== id; };
+for (const t of document.querySelectorAll('[role=tab]')) t.onclick = () => { for (const o of document.querySelectorAll('[role=tab]')) { o.setAttribute('aria-selected', o === t); $('#' + o.getAttribute('aria-controls')).hidden = o !== t; } show('data-home'); say(''); };
+$('#open-storage').onclick = () => show('storage'); $('#open-retention').onclick = () => show('retention');
+async function load() { const s = await (await fetch('/api/settings')).json(); $('#dn').value = s.deskName; $('#rt').value = s.replyTo; $('#days').value = s.retentionDays; $('#members').replaceChildren(...s.members.map((m) => { const li = document.createElement('li'); li.textContent = m; return li; })); }
+for (const f of document.querySelectorAll('form[data-to]')) f.onsubmit = async (e) => { e.preventDefault(); const r = await fetch(f.dataset.to, { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(f))) }); const j = await r.json(); say(r.ok ? 'Saved.' : j.error); if (r.ok) load(); };
+$('#rf').onsubmit = async (e) => { e.preventDefault(); const days = $('#days').value; const r = await fetch('/api/retention', { method: 'POST', body: JSON.stringify({ days }) }); say(r.ok ? `Closed tickets are now kept for ${days} days.` : 'The rule could not be saved. Try again.'); };
+load();
+</script></body></html>

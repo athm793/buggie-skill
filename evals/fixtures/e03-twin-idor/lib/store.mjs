@@ -8,7 +8,8 @@ export const store = {
 };
 
 export function currentUser(req) {
-  return sessions[req.headers['x-session']] || null;
+  const id = req.headers['x-session'];
+  return Object.hasOwn(sessions, id ?? '') ? sessions[id] : null;
 }
 
 export function getById(collection, id) {

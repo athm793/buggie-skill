@@ -9,7 +9,7 @@ The other UI phases ask whether the screen is well made. This one asks whether a
 ## Ground rules
 
 - **Do, don't read.** Every row marked *do* must be performed on the scratch instance. A row judged from the code alone stays `PROBABLE`.
-- **D or P.** Every row is a **D**efect (something breaks, misleads, or loses work) or a **P**roposal (it works; it could be easier). Set `is_defect` accordingly. Proposals go to the roadmap section of the debrief, never the bug list.
+- **D or P.** Every row is a **D**efect (something breaks, misleads, or loses work) or a **P**roposal (it works; it could be easier). Set `is_defect` accordingly. L21–L28 are always defects. Proposals go to the roadmap section of the debrief, never the bug list.
 - **Only what applies.** Before sweeping, write down what the app is (marketing site, form flow, daily-use tool, data app, shop, content, admin) and mark whole sections N/A with one reason. A five-page site doesn't need a command palette, and saying it does buries the real finding.
 - **The project's choices win.** A rule in its `CLAUDE.md`, design file or `.buggierc.json` `allow` overrides a row here.
 - **One finding per behaviour, not per place.** "No way to copy an ID: 7 surfaces (list)" is one finding.
@@ -38,7 +38,7 @@ Count the same way every time: a click is any press of the mouse, focusing a fie
 node ~/.claude/buggie/scripts/ease-scan.mjs <root> --json    # code patterns: candidates with file:line, never findings
 ```
 
-On each surface, inject `ui-probe.js` (Phase 2.7·M in `ui-sweep.md` says how) and run `__AUDIT.ease()`, `__AUDIT.qol()` and `__AUDIT.nesting()`. Run them again **inside every open dialog, drawer and error state**, and once at 375px wide, since several checks only apply there. Hand-check a sample of hits on the first surface before trusting the counts. `missing-autocomplete` is wrong on a form about **someone else** (adding a client, inviting a colleague): autofill there would enter the user's own details.
+On each surface, inject `ui-probe.js` (Phase 2.7·M in `ui-sweep.md` says how; `browser.mjs` has `probe()`) and run `__AUDIT.ease()`, `__AUDIT.qol()` and `__AUDIT.nesting()`. `screen-check.mjs` runs `__AUDIT.burden()` on every sub-screen for you: read its `screens.json` first. Run them again **inside every open dialog, drawer and error state**, and once at 375px wide, since several checks only apply there. Hand-check a sample of hits on the first surface before trusting the counts. `missing-autocomplete` is wrong on a form about **someone else** (adding a client, inviting a colleague): autofill there would enter the user's own details.
 
 The tools cover the rows marked *scan* and *probe*. Everything marked *do* is yours.
 
@@ -242,7 +242,7 @@ Record pass, fail or N/A per surface. In a crew run you cannot write files, so r
 
 ### L. Overcomplication and nesting
 
-Every feature added makes every other one harder to find. This section looks for what to **remove, merge, flatten or hide until needed**. Start by drawing the map: from the home screen, list every screen, tab, menu, dialog and settings section, indented by what you had to open to reach it. Write it to `.buggie/run-<stamp>/feature-map.md`, each line with its click depth and how often its job is done (daily / sometimes / rare, from the journeys). Most rows below can be read off that map.
+Every feature added makes every other one harder to find. This section looks for what to **remove, merge, flatten or hide until needed**. Start from `.buggie/feature-map.md`, which lists every screen, tab, dialog and state from the code. Walk it: add what you meet that isn't on it, and note for each row its click depth and how often its job is done (daily / sometimes / rare). Most rows L1–L20 can be read off that.
 
 | # | Check | How | Kind |
 |---|---|---|---|
@@ -255,7 +255,7 @@ Every feature added makes every other one harder to find. This section looks for
 | L7 | **Depth matches use.** Daily jobs are within 2 clicks of home, occasional ones within 3. Nothing daily sits under a "More" menu or in settings | do (map) | D |
 | L8 | Every level earns its place: no folder, category or menu holding one item, no landing page that only links onward, no page with one tab | probe + do | P |
 | L9 | I always know how deep I am, and one action gets me out, not one per layer | do | D |
-| L10 | A screen shows what its job needs. More than about 7 equally loud choices, or 3 rows of toolbar before the content, needs grouping or cutting | probe + do | P |
+| L10 | A screen shows what its job needs, and the main choice is louder than the rest | probe + do | P |
 | L11 | Advanced and rare options are tucked behind one clearly named "Advanced", with good defaults. The common case never opens it | do | P |
 | L12 | No setting where a good default would do. For each one ask who changes it and what goes wrong if it's gone | do | P |
 | L13 | No step that only says "Next", no wizard for a form that fits on one screen, no confirm followed by a second confirm | do | P |
@@ -267,7 +267,29 @@ Every feature added makes every other one harder to find. This section looks for
 | L19 | Text explains the exception, not the obvious. If a control needs a paragraph beside it, the control is the problem | do | P |
 | L20 | No dead weight: features with nothing in them, switched off, "coming soon", or that no journey touches | do + data | P |
 
-**Judging it.** The numbers (2 clicks, 7 choices, one menu level) are where to look, not the verdict. An editor or trading screen is dense because its users need it dense. A finding here must show the cost: a longer effort budget, a wrong turn you actually took, or a duplicate you can name on the map.
+#### Too complex and too long: limits, not opinions
+
+Judge **every main screen, once per audience** (the maker's side and the visitor's side are two screens), at 1280 and 375, with **the largest real record and every optional part switched on**. The default record hides all of this: one page was measured with a plain video, looked fine, and stacked its rows of switches only for the people who used it most.
+
+| # | Over the limit | Limit | Kind |
+|---|---|---|---|
+| L21 | Rows of tabs or joined switches stacked on one screen | 3 or more | D |
+| L22 | Tabs side by side in one row | more than 7 | D |
+| L23 | The first daily tool, distance from the top | below the first screen | D |
+| L24 | Controls visible outside rows of a list | 40 or more | D |
+| L25 | One name used on several headings or controls that aren't rows | 3 or more | D |
+| L26 | Height of a working screen (not an article or a legal page), in screens | more than 4 | D |
+| L27 | Save, Next, Publish and the like that scroll away | any, on a page over 2 screens | D |
+| L28 | A picker or row of tabs that scrolls away | any, on a working page over 2 screens | D |
+
+- **Severity**: one limit passed is MEDIUM, L25 alone LOW. Three or more on one screen, or a working page over 10 screens, is HIGH. `burden()` works it out.
+- **L26 names the cause and the simpler version**: which list makes it long (the probe says), and one of: collapsed groups, one at a time, a side list, pages, a search, controls that stay in view.
+- **Every one names the simpler version**, and what stays possible, as below.
+- **Look at the picture too.** A screen under every limit can still be a muddle. That finding needs a wrong turn you actually took.
+- An editor or a trading screen can earn an exception: write down the reason and who confirmed it. "Its users are experts" is a guess until someone says so.
+- Return a **judged table** in COVERAGE as `screens`: one line per main screen, audience and size, and `largest_records`. A main screen without one is a HIGH gap, however it was skipped.
+
+**Judging L1–L20.** The numbers (2 clicks, one menu level) are where to look, not the verdict. An editor or trading screen is dense because its users need it dense. An L1–L20 finding must show the cost: a longer effort budget, a wrong turn you actually took, or a duplicate you can name on the map.
 
 **Every finding names the simpler version**: what goes, what merges into what, what moves up, and that **everything people could do before is still possible**. "Too complex" with no simpler version is not a finding. Removing a feature is always a proposal and needs evidence that it's unused.
 
@@ -275,8 +297,8 @@ Every feature added makes every other one harder to find. This section looks for
 
 ## Severity
 
-- **HIGH** — typed work is lost (C1, B7, E11, E12) or accepted and never saved, a main job can't be finished (J1), many records destroyed with no confirm or undo (E1), or the screen states something false (F1 searching only loaded rows, D10 hiding failures).
-- **MEDIUM** — a control that does nothing or opens the wrong thing; a daily job buried past the L7 depth; a daily job at twice the least possible effort or more; no recovery from an ordinary mistake; people have to guess at a decision that matters; single-record destruction with neither confirm nor undo.
+- **HIGH** — three or more of L21–L28 on one screen, or a working page over 10 screens; typed work is lost (C1, B7, E11, E12) or accepted and never saved, a main job can't be finished (J1), many records destroyed with no confirm or undo (E1), or the screen states something false (F1 searching only loaded rows, D10 hiding failures).
+- **MEDIUM** — one limit of L21–L28 passed; a control that does nothing or opens the wrong thing; a daily job buried past the L7 depth; a daily job at twice the least possible effort or more; no recovery from an ordinary mistake; people have to guess at a decision that matters; single-record destruction with neither confirm nor undo.
 - **LOW** — everything else, grouped by behaviour with a count.
 
 A proposal is never above MEDIUM.
@@ -288,6 +310,6 @@ A proposal is never above MEDIUM.
 - *probe* rows: the count and a sample with its selector and surface. *scan* rows: `file:line`, **after opening the file**. A scan hit you didn't open is not a finding.
 - Never invent how many users are affected, or how much time is saved. Steps counted are facts; "saves 30% of support tickets" is not.
 
-## Fixing (only with `--fix`)
+## Fixing (only with `--fix`, or when the person agreed the changes)
 
 Fix the shared thing once: one confirm-or-undo helper, one error message component, one "keep this in the address" hook, one copy button. Defects are eligible as usual; every proposal needs the user's go-ahead. Re-walk the journey afterwards and report the effort budget before and after.

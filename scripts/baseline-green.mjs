@@ -20,6 +20,7 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { IGNORE_DIRS, isWorktree } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 const flags = new Set(argv.filter((a) => a.startsWith('--')));
@@ -32,7 +33,7 @@ const DO_TESTS = !flags.has('--no-tests') && !QUICK;
 const tIdx = argv.indexOf('--timeout');
 const TIMEOUT = tIdx >= 0 ? Number(argv[tIdx + 1]) || 600000 : 600000;
 
-const IGNORE = new Set(['node_modules', '.git', '.next', 'dist', 'build', 'out', 'coverage', 'vendor', '.venv', '__pycache__', '.turbo', '.cache', '.vercel', '.buggie']);
+const IGNORE = IGNORE_DIRS;
 const NPM_PLACEHOLDER = /no test specified/i;
 
 const readJson = (p, fb) => { try { return JSON.parse(readFileSync(p, 'utf8')); } catch { return fb; } };
@@ -113,7 +114,7 @@ function discoverPackages(root) {
   if (patterns.length === 0) {
     let entries = [];
     try { entries = readdirSync(root, { withFileTypes: true }); } catch { entries = []; }
-    for (const e of entries) if (e.isDirectory() && !IGNORE.has(e.name)) add(join(root, e.name));
+    for (const e of entries) if (e.isDirectory() && !IGNORE.has(e.name) && !isWorktree(join(root, e.name))) add(join(root, e.name));
   }
   return [...found.values()];
 }
@@ -138,6 +139,18 @@ function resolveCommands(entry, root) {
   const tcScript = ['typecheck', 'type-check', 'tsc', 'check-types'].find((n) => s[n]);
   if (tcScript) cmds.typecheck = run(tcScript);
   else if (existsSync(join(entry.dir, 'tsconfig.json'))) cmds.typecheck = 'npx --no-install tsc --noEmit';
+
+  // Some frameworks write types that the typecheck needs. Without them a healthy app reports "not green".
+  const deps = { ...entry.pkg.dependencies, ...entry.pkg.devDependencies };
+  if (cmds.typecheck) {
+    const own = ['typegen', 'generate:types', 'codegen', 'prisma:generate'].find((n) => s[n]);
+    const gen = own ? [run(own)] : [];
+    if (deps.next && own !== 'typegen') gen.push('npx --no-install next typegen');
+    if (deps['@sveltejs/kit']) gen.push('npx --no-install svelte-kit sync');
+    if (deps['@react-router/dev'] && own !== 'typegen') gen.push('npx --no-install react-router typegen');
+    if (deps.nuxt) gen.push('npx --no-install nuxi prepare');
+    if (gen.length) cmds.prepare = gen;
+  }
 
   if (DO_TESTS && s.test && !NPM_PLACEHOLDER.test(s.test)) cmds.test = run('test');
   if (DO_BUILD && s.build) cmds.build = run('build');
@@ -203,6 +216,12 @@ for (const entry of packages) {
   if (!Object.keys(cmds).length) continue;
   const rec = { name: entry.name, dir: entry.dir.replace(ROOT, '.') || '.' };
 
+  // Order matters: generated types, then the build (which writes them too), then the typecheck.
+  if (cmds.prepare) rec.prepare = cmds.prepare.map((cmd) => { const r = exec(cmd, entry.dir); return { cmd, ok: r.ok, ms: r.ms }; });
+  if (cmds.build) {
+    const r = exec(cmds.build, entry.dir);
+    rec.build = { cmd: cmds.build, ok: r.ok, timedOut: r.timedOut, ms: r.ms };
+  }
   if (cmds.typecheck) {
     const r = exec(cmds.typecheck, entry.dir);
     rec.typecheck = {
@@ -220,10 +239,9 @@ for (const entry of packages) {
       preExisting: r.ok ? [] : failingTestNames(r.output),
     };
   }
-  if (cmds.build) {
-    const r = exec(cmds.build, entry.dir);
-    rec.build = { cmd: cmds.build, ok: r.ok, timedOut: r.timedOut, ms: r.ms };
-  }
+  // Next before 15.5 has no "typegen": its types come from a build, so a red typecheck without one proves nothing.
+  if (rec.typecheck && !rec.typecheck.ok && !rec.build && rec.prepare?.some((p) => !p.ok))
+    rec.typecheck.note = 'type generation failed first: run again with --build before calling this red';
   results.push(rec);
 }
 
@@ -293,6 +311,7 @@ for (const r of results) {
   if (r.tests) bits.push(r.tests.ok ? C.green(`tests ✓${r.tests.passed !== null ? ` ${r.tests.passed}` : ''}`) : C.red(`tests ✗ (${r.tests.preExisting.length} pre-existing)`));
   if (r.build) bits.push(r.build.ok ? C.green('build ✓') : C.red('build ✗'));
   if (bits.length) console.log(`  ${r.dir.padEnd(38)} ${bits.join('  ')}`);
+  if (r.typecheck?.note) console.log(C.yellow(`    ${r.typecheck.note}`));
 }
 console.log(summary.green
   ? C.dim('\nBaseline is green. Any failure after this run was introduced by this run.\n')

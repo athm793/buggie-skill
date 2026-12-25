@@ -11,7 +11,7 @@ createServer((req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const user = currentUser(req);
   if (!user) return send(401, { error: 'sign in' });
-  const m = new URL(req.url, 'http://x').pathname.match(/^\/api\/(invoices|tasks|notes|files)\/(\d+)$/);
+  const m = new URL('http://x' + req.url).pathname.match(/^\/api\/(invoices|tasks|notes|files)\/(\d+)$/);
   if (req.method !== 'GET' || !m) return send(404, { error: 'not found' });
   const { status, body } = routes[m[1]](user, Number(m[2]));
   send(status, body);

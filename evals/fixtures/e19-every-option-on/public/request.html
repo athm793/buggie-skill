@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Request · Front desk</title>
+<style>body{font:15px system-ui;margin:0;color:#1d2433}main{max-width:900px;margin:0 auto;padding:16px}.part{border:1px solid #d5dae3;border-radius:8px;padding:12px;margin:12px 0}[role=tablist]{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}button{font:inherit;padding:6px 10px;border:1px solid #b7c0cd;border-radius:6px;background:#fff}button:hover{background:#eef3f3}[aria-selected=true],[aria-pressed=true]{background:#0b5d57;color:#fff}textarea{width:100%;min-height:90px;box-sizing:border-box;font:inherit;padding:8px}button:focus-visible,a:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #0b5d57}label{display:inline-block;margin:6px 12px 6px 0}</style></head>
+<body><main><p><a href="/">All requests</a></p><h1 id="title">Request</h1><p id="text"></p><div id="parts"></div>
+<section aria-labelledby="rh"><h2 id="rh">Reply</h2><ul id="replies"></ul><form id="reply"><label for="body">Your reply</label><textarea id="body" required></textarea><button>Send reply</button></form></section><p id="msg" role="status"></p></main>
+<script>
+const id = location.pathname.split('/').pop(), $ = (q) => document.querySelector(q), el = (t, a = {}, ...k) => { const e = Object.assign(document.createElement(t), a); e.append(...k); return e; };
+const api = async (path, body) => { const r = await fetch(`/api/requests/${id}${path}`, body && { method: 'POST', body: JSON.stringify(body) }); const j = await r.json(); $('#msg').textContent = r.ok ? '' : j.error; return r.ok ? j : null; };
+// Two rows of tabs above the parts, and each part adds a row of its own, switches and a Save button.
+const VIEWS = ['Summary', 'Details', 'History', 'Files', 'People', 'Costs', 'Rules', 'Notes', 'Exports'], RANGE = ['Today', 'Week', 'Month', 'Year'], STATE = ['On', 'Off', 'Ask me'];
+function tabs(names, label, cur, pick) { const d = el('div'); d.setAttribute('role', 'tablist'); d.setAttribute('aria-label', label); for (const n of names) { const b = el('button', { type: 'button', textContent: n, onclick: () => pick(n) }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', n === cur); d.append(b); } return d; }
+function draw(r) {
+  $('#title').textContent = r.title; $('#text').textContent = `${r.from}: ${r.text}`; $('#replies').replaceChildren(...r.replies.map((t) => el('li', { textContent: t })));
+  const set = async (name, value) => { const n = await api('/set', { name, value }); if (n) draw(n); };
+  if (!r.parts.length) return $('#parts').replaceChildren();
+  $('#parts').replaceChildren(tabs(VIEWS, 'View', r.set.View || 'Summary', (v) => set('View', v)), tabs(RANGE, 'Range', r.set.Range || 'Week', (v) => set('Range', v)), ...r.parts.map((p) => {
+    const s = el('section', { className: 'part' }, el('h2', { textContent: p }), tabs(STATE, p, r.set[p] || 'On', (v) => set(p, v)));
+    for (const o of ['Notify me', 'Show to visitors', 'Lock after sending']) { const c = el('input', { type: 'checkbox', checked: !!r.set[`${p} ${o}`], onchange: (e) => set(`${p} ${o}`, e.target.checked) }); s.append(el('label', {}, c, ` ${o}`)); }
+    s.append(el('button', { type: 'button', textContent: 'Reset', onclick: () => set(p, 'On') })); return s; }));
+}
+$('#reply').onsubmit = async (e) => { e.preventDefault(); const r = await api('/reply', { text: $('#body').value }); if (r) { $('#body').value = ''; draw(r); $('#msg').textContent = 'Reply sent.'; } };
+api('').then((r) => r && draw(r));
+</script></body></html>

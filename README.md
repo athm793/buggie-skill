@@ -1,11 +1,12 @@
 # Buggie: a review crew for Claude Code
 
-`/buggie` is a skill for [Claude Code](https://claude.ai/code) that reviews a codebase the way a
-team of senior engineers would before a launch. It reads your repo, picks the specialists it needs
-from a roster of 21, runs them in parallel, then hands every finding to a skeptic who tries to prove
-it wrong. What reaches your report has survived that attack.
+`/buggie` is a skill for [Claude Code](https://claude.ai/code) that reviews your app one feature at a
+time. It maps every feature with all its screens, tabs and dialogs, agrees an order with you, then
+takes the first one to the end: it opens every screen, sends the four to six specialists that feature
+needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
+that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 3.7.0.** It reports and edits nothing unless you pass `--fix`. Apache 2.0.
+**Version 4.0.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 
@@ -25,28 +26,30 @@ it wrong. What reaches your report has survived that attack.
 | **UI and components** | Several components doing one job, copy-pasted variants, raw controls that bypass the shared ones, off-brand styles, text that wraps or clips, missing conveniences (Esc, undo, input kept after an error) |
 | **Ease of use** | How many clicks, fields and decisions each main job takes against the fewest possible, typed work that gets lost, vague labels and errors, missing undo, lists that forget your place, jobs you can't finish on a phone |
 | **Overcomplication** | Dialogs that open dialogs, tabs inside tabs, menus three levels deep, daily features buried in "More", settings and steps nobody needs. Every finding names the simpler version |
+| **Screens that ask too much, and endless pages** | Rows of tabs stacked on tabs, 40 or more controls on one screen, the button people need every day below the first screen, pages many screens tall, a Save button that scrolls away. Measured for each kind of user, on a computer and a phone, with your largest real record and every option switched on |
 | **Design principles** | Nielsen's ten heuristics and sixteen laws of UX (Fitts, Hick, Jakob, Miller, Gestalt grouping and others) as pass or fail tests with evidence, plus dark mode, right-to-left, other languages and browsers, charts, checkout, emails and shared links |
 | **UX, accessibility, performance** | Dead space, motion, navigation, keyboard traps, contrast, touch targets, slow routes, layout shift |
 | **Quiet traps** | A 0 or empty value read as "not given", a shared default that every call changes, a charge made before a check that can still fail, a role check that also matches `admin_pending` |
 | **Code that shouldn't exist** | Two copies of a helper that now disagree, dead code and unread options, hand-written built-ins, wrappers with one user, a TODO in login or payment code with no date or condition. It never suggests removing validation, error handling or security checks |
 | **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish, and for a pull request, whether each thing it was meant to do got done |
 
-The production areas are 201 numbered checks, and ease of use, overcomplication and design principles are another 235. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
+The production areas are 201 numbered checks, and ease of use, overcomplication and design principles are another 243. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
 
 ---
 
 ## How it works
 
-1. **Intake.** It runs your typecheck and tests first and records what already fails, so an old failure is never reported as a new finding. It ranks files by how often git history shows them being fixed, lists the promises your app makes (in UI copy, docs, names and roles), and starts a throwaway copy of the app to test against.
-2. **The crew.** Specialists are chosen from what the repo contains: no data engineer on a project with no database. The ones not staffed are printed too, so you know which lens is missing.
-3. **Flow tracers.** One agent per user journey follows it across every layer (screen, API, logic, database, jobs), because many bugs live between layers rather than inside one.
-4. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Verdicts are UPHELD, UNDECIDED or REFUTED. Refuted findings are logged with the reason, not hidden. Critical and high findings also get a second skeptic on a different model; if the two disagree, the finding is marked unverified with both reasons. On a pull request, every review-bot comment (CodeRabbit, Greptile, Copilot and others) goes through the same check.
-5. **Twin hunt.** Each confirmed bug is turned into a general pattern and searched for across the whole repo, so you get every copy of a mistake, not just the first.
-6. **Root causes.** Findings are grouped by the missing mechanism behind them (one auth guard, one shared key-state store), so you can fix the cause once instead of patching each symptom.
-7. **Debrief.** A prioritized report: should you be worried, what to do first, health grades per area, every promise marked kept or broken, and what was not tested.
-8. **Learnings.** When a finding turns out wrong for a reason true of the whole project, the reason is kept in `.buggie/learnings.jsonl` with the code it cites, so the next run doesn't raise it again. A learning is dropped once that code is gone.
+1. **The map.** A script reads your routes and components and lists every feature with its screens, tabs, dialogs and states, including the ones no menu or document mentions. Accounts, background work, backups and releases are on it too. You agree the order, and add anything it missed.
+2. **A clean start.** It runs your typecheck and tests first and records what already fails, so an old failure is never reported as a new finding, and starts a throwaway copy of the app to test against.
+3. **One feature, every screen.** Each screen, tab and dialog of the feature is opened for each kind of user, on a computer and a phone, with a picture and measurements. A script refuses to call the feature done while one is unopened.
+4. **A small crew.** Four to six specialists chosen for that feature. The ones not staffed are printed too, so you know which lens is missing. A flow tracer follows the feature's main job across every layer (screen, API, logic, database, jobs), because many bugs live between layers.
+5. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Refuted findings are logged with the reason, not hidden. Critical and high findings also get a second skeptic on a different model; if the two disagree, the finding is marked unverified with both reasons. On a pull request, every review-bot comment goes through the same check.
+6. **Twins and root causes.** Each confirmed bug is searched for across the whole repo, and findings are grouped by the missing mechanism behind them, so you can fix a cause once.
+7. **Your turn.** A short report on that feature: its screens, what is too complex or too long, what is broken, what it suggests. If a screen needs a redesign you get a mockup first, checked so that no sub-screen went missing from it.
+8. **Fixes, checked by someone else.** Agreed fixes are made in parallel in files that don't overlap, on a branch, with the least new code. Then agents who didn't write them review every change until a round comes back clean. The round can't end while half of a fix is still promised but not made.
+9. **Next feature.** When all are done, one last pass looks for the same job done two ways and for changes in one feature that another doesn't show.
 
-With `--fix`, confirmed findings are grouped into units whose files do not overlap, fixed in parallel on a branch, verified against the recorded baseline, and committed one finding at a time. Fixers reuse what your code already has before writing anything new. The round re-tests after every 5 fixes, stops after 2 fixes that had to be undone, and never goes past 50; an undone fix keeps its regression test.
+Findings that turned out wrong for a reason true of the whole project are remembered with the code they cite, so the next run doesn't raise them again.
 
 ---
 
@@ -60,7 +63,7 @@ git clone https://github.com/athm793/buggie-skill && cd buggie-skill
 mkdir -p ~/.claude/commands ~/.claude/agents ~/.claude/buggie
 cp buggie.md ~/.claude/commands/
 cp agents/*.md ~/.claude/agents/
-cp -r scripts workflows phases evals CHANGELOG.md ~/.claude/buggie/
+cp -r scripts workflows phases templates evals CHANGELOG.md ~/.claude/buggie/
 ```
 
 **Windows (PowerShell)**
@@ -70,21 +73,23 @@ $c = "$env:USERPROFILE\.claude"
 New-Item -ItemType Directory -Force "$c\commands", "$c\agents", "$c\buggie" | Out-Null
 Copy-Item buggie.md "$c\commands\"
 Copy-Item agents\*.md "$c\agents\"
-Copy-Item -Recurse scripts, workflows, phases, evals, CHANGELOG.md "$c\buggie\"
+Copy-Item -Recurse scripts, workflows, phases, templates, evals, CHANGELOG.md "$c\buggie\"
 ```
 
 Open a new Claude Code session. `/buggie` works in any project, and the 21 specialists appear in your agent list, where they are useful on their own too.
 
 Do not put the `phases/` files under `~/.claude/commands/`: Claude Code turns every `.md` file there into a slash command.
 
-**Requirements:** Claude Code, Node 18+ for the scripts (no npm packages), browser tools for the live UI checks, and the `Workflow` tool for `--ultra` only.
+**Requirements:** Claude Code, Node 22+ and Chrome or Edge (no npm packages), and the `Workflow` tool for `--ultra` only. Code-only scans run on Node 18.
 
 ---
 
 ## Use
 
 ```
-/buggie                  Full review, report only
+/buggie                  Your whole app, one feature at a time
+/buggie --feature courses   One feature, to the end
+/buggie --whole-app      Everything at once in one report: quicker, and it misses screens
 /buggie src/             Limit the run to a path
 /buggie --fix            Fix confirmed findings on a branch, one commit each
 /buggie --triage         Five-minute pulse: top risks and a health score
@@ -103,7 +108,7 @@ Focus on one area:
 /buggie --ai             Features that call language models
 /buggie --ui             Live UI, accessibility and product review
 /buggie --ux             Consistency, motion, navigation, AI-generated design tells
-/buggie --ease           How hard each job is to do, lost input, overcomplication, deep nesting
+/buggie --ease           How hard each job is to do, lost input, overloaded screens, endless pages
 /buggie --design         Design principles, conventions, themes, languages, charts, checkout
 /buggie --components     Duplicate, copy-pasted and unbranded components
 /buggie --perf           Performance
@@ -115,11 +120,11 @@ Focus on one area:
 Crew size:
 
 ```
-/buggie --ultra          The full crew, a three-lens skeptic panel, and a completeness
-                         critic that loops until two rounds find nothing uncovered
+/buggie --ultra          Three skeptics on every finding, and a completeness critic that
+                         loops until two rounds find nothing uncovered
 /buggie --solo           One agent, in sequence: right for a single file
 /buggie --crew N         Set the crew size yourself
-/buggie --no-verify      Skip the skeptics; every finding is then capped at PROBABLE
+/buggie --no-verify      Skip the skeptics; what was only read is then capped at PROBABLE
 /buggie --second-model codex   Use Codex (or gemini) for the second opinion, on your own plan
 /buggie --ci             No prompts, no fixes, a report and an exit code
 ```
@@ -141,12 +146,12 @@ Crew size:
 | `design-system-auditor` | One shared, branded component per job |
 | `accessibility-engineer` | Keyboard, focus, contrast, touch targets, zoom |
 | `performance-engineer` | Round trips, payload size, render cost, layout shift |
-| `code-reviewer` | What a specific diff breaks or leaves behind |
+| `code-reviewer` | What a specific diff breaks or leaves behind, and every fix buggie makes |
 | `technical-writer` | Documentation claims against the code |
-| `usability-tester` | How easily people get each job done, and what could be simpler |
+| `usability-tester` | How easily people get each job done, and which screens are too complex or too long |
 | `product-designer` | Design principles, conventions, and every place people meet the product |
 | `product-manager` | Flows that cannot be finished, missing states |
-| `flow-tracer` | One user journey across every layer |
+| `flow-tracer` | A feature's main job across every layer |
 | `variant-hunter` | Every other copy of a confirmed bug |
 | `adversarial-skeptic` | Tries to refute one finding without seeing its reasoning |
 | `completeness-critic` | What nobody looked at, and the brief for the next round |
@@ -162,17 +167,24 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 
 | Script | What it does |
 |---|---|
-| `baseline-green.mjs` | Runs every package's typecheck and tests and records what already fails |
+| `feature-map.mjs` | Lists every feature with its screens, tabs, dialogs and states, from the code; tells you which are unopened, and which a mockup left out |
+| `screen-check.mjs` | Opens every screen for each kind of user, on a computer and a phone, takes a picture and measures whether it is too complex or too long; also presses every control in a mockup and lists the dead ones |
+| `browser.mjs` | A headless Chrome with its own profile, so a review never touches yours |
+| `fix-gate.mjs` | Keeps a fix round open until every promised half of a fix is in the code and every change was reviewed by someone who didn't write it |
+| `tx-scan.mjs` | Database transactions that wait for a second connection, which freezes an app when the pool is small |
+| `run-kit.mjs`, `collect.mjs` | Set up a run, count the crew, gather the agents' results and the test data they left behind |
+| `tunnel.mjs` | One ssh tunnel to a private copy that reconnects by itself |
+| `baseline-green.mjs` | Runs every package's typecheck and tests, generating framework types first, and records what already fails |
 | `findings-merge.mjs` | Fingerprints findings, merges duplicates across agents, diffs runs, checks root-cause groups |
 | `hotspots.mjs` | Ranks files by git churn, fix commits, authors and recency |
 | `backend-census.mjs` | Lists routes, jobs, schedulers, outbound calls, key lists, fallback chains and in-memory state |
-| `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key, or enforces a real rate and concurrency limit |
+| `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key, or enforces a real rate and concurrency limit. Several agents can use it at once, each with its own rules |
 | `load-probe.mjs` | Concurrent requests against a local app (refuses any other host by default) |
 | `work-spread.mjs` | From a log of jobs: skew between workers, idle time while work waited, waits per queue and customer, time against the best possible; also how many CPU cores are used |
 | `limit-watch.mjs` | Records a Node app's own outgoing calls while it runs, without changing them or storing keys |
 | `limit-check.mjs` | Compares that record with each vendor's limits: peak rate, most at once, share used, refusals, waits not obeyed |
 | `component-census.mjs` | Finds duplicate, near-copy, unused and raw-native components |
-| `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, ease of use, nesting, design principles |
+| `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, ease of use, nesting, overload and length, design principles |
 | `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
 | `sec-scan.mjs` | The security classes AI code ships broken, exit 1 on a critical |
 | `buggie-scan.mjs` | Both scans, one exit code |
@@ -185,19 +197,19 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 node ~/.claude/buggie/scripts/buggie-scan.mjs .     # drop into CI
 ```
 
-The scanners are static heuristics: a clean run means no static hits, not "verified clean". A project-root `.buggierc.json` such as `{ "allow": ["dark-theme", "purple"] }` turns off tells your project chose on purpose.
+The scanners are static heuristics: a clean run means no static hits, not "verified clean". A project-root `.buggierc.json` such as `{ "allow": ["dark-theme", "purple"] }` turns off tells your project chose on purpose. `"guards": ["requireOwner"]` names your own sign-in helpers, `"features"` groups routes, and `"audiences"` says who sees which.
 
 ---
 
 ## Test apps
 
-`evals/` holds seventeen small apps, each with planted bugs and a list of what a review should find,
+`evals/` holds twenty small apps, each with planted bugs and a list of what a review should find,
 plus `score.mjs` to grade a run against it. They cover a cross-layer silent cap, a broken promise,
 an IDOR with copies, a shared root cause, a clean app that should produce no findings, a provider
 fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
-money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, a badly designed order page, idle workers, and broken vendor limits. See [`evals/README.md`](evals/README.md).
+money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, a badly designed order page, idle workers, broken vendor limits, a fault three screens deep that nothing mentions, a page that is overloaded only with every option on, and a very long page. The scripts have their own tests: `node --test evals/tests/*.test.mjs`. See [`evals/README.md`](evals/README.md).
 
-Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the six apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
+Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the nine apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
 
 ---
 
@@ -207,8 +219,9 @@ Each change to buggie is also run against a plain request with no skill ("audit 
 |---|---|
 | `buggie.md` | The skill: the run order, modes, roster and debrief format |
 | `agents/` | The 21 specialist definitions |
-| `phases/` | The detailed checklists each specialist reads: API and jobs, work distribution, vendor limits, data lifecycle, production ops, AI features, the UI sweep, ease of use, design principles, and the two AI-code catalogues |
+| `phases/` | The detailed checklists each specialist reads: API and jobs, work distribution, vendor limits, data lifecycle, production ops, AI features, the UI sweep, ease of use, design principles, the feature-by-feature order of work, fixing, and the two AI-code catalogues |
 | `scripts/` | The scanners and probes above |
+| `templates/` | The briefs for reviewers and fixers, and a private copy of an app with limits so it can't slow down live sites on the same server |
 | `workflows/ultra.mjs` | The `--ultra` run |
 | `evals/` | Test apps and the scorer |
 | `CHANGELOG.md` | Version history |
@@ -219,11 +232,11 @@ The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`.
 
 ## Safety
 
-- **Report-only by default.** Fixes need `--fix`, run on a branch, and ask before touching auth, payments, or anything destructive.
-- **Never against your live instance.** Live checks run on a throwaway copy, on its own port and data folder.
+- **Report-only by default.** Fixes need your yes for that feature or `--fix`, run on a branch, and ask before touching auth, payments, or anything destructive.
+- **Reviews run on a throwaway copy**, on its own port and data folder. Your live app is touched only if you say so: to check a deployed fix that can't run anywhere else, or when there is no other instance to test.
 - **It does not spend your money.** Fallback and rate-limit checks use the local fake provider, never a paid API.
 - **Your standards win.** UI rules come from your project's own components and documented choices.
-- **Refutations are kept.** A finding a skeptic killed is written to `.buggie/refuted-<date>.json` with the reason, so you can disagree with the verdict.
+- **Refutations are kept.** A finding a skeptic killed is written to `refuted.json` in the run's folder under `.buggie/` with the reason, so you can disagree with the verdict.
 
 ---
 

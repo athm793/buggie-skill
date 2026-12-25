@@ -7,7 +7,7 @@ import { buildProfile } from './lib/profiles.mjs';
 const ids = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
 createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const post = (path) => req.method === 'POST' && url.pathname === path;
   if (url.pathname === '/api/health') return send(200, 'ok');

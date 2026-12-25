@@ -4,7 +4,8 @@ export const users = {
 };
 
 export function sessionUser(req) {
-  return users[req.headers['x-session']] || null;
+  const id = req.headers['x-session'];
+  return Object.hasOwn(users, id ?? '') ? users[id] : null;
 }
 
 export const settings = { signupsOpen: true, plan: 'team' };

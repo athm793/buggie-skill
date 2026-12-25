@@ -61,6 +61,8 @@ for (const abs of walk(ROOT)) {
     const n = i + 1;
     const ahead = lines.slice(i, i + 8).join('\n');
     if ((isRouteFile && P.routeExport.test(line)) || P.routeCall.test(line) || P.routeManual.test(line) || P.routeHelper.test(line)) push('routes', file, n, line);
+    if (/\b\w*(?:queue|jobs|pending|backlog|waiting)\w*\.(?:push|shift|splice|unshift)\s*\(/i.test(line)) push('jobs', file, n, line, { inMemory: true }); // a list used as a queue: lost on restart
+    if (/\bwhile\s*\(\s*true\s*\)|\bfor\s*\(\s*;\s*;\s*\)/.test(line) && /\bfetch\s*\(|await\s+\w*(?:call|send|request|ask|post|get)\w*\s*\(/i.test(ahead)) push('retryLoops', file, n, line, { endless: true });
     if (isRouteFile && /^export\s+default\s+(async\s+)?function/.test(line)) push('routes', file, n, line);
     if (P.job.test(line)) push('jobs', file, n, line);
     if (P.sched.test(line)) push('schedulers', file, n, line);

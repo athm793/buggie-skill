@@ -9,7 +9,7 @@ createServer((req, res) => {
   req.on('data', (c) => { raw += c; });
   req.on('end', () => {
     const send = ({ status, body }) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
-    const path = new URL(req.url, 'http://x').pathname;
+    const path = new URL('http://x' + req.url).pathname;
     if (req.method === 'GET' && path === '/api/admin/reports') return send(report(req));
     if (req.method === 'GET' && path === '/api/admin/users') return send(listUsers(req));
     if (req.method === 'POST' && path === '/api/admin/settings') {

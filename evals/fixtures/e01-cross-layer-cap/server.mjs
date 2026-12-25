@@ -5,7 +5,7 @@ import { countContacts, listContacts, exportContacts } from './lib/contacts.mjs'
 const PAGE_SIZE = 25;
 
 createServer((req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   if (url.pathname === '/') {
     res.writeHead(200, { 'content-type': 'text/html' });
     return res.end(readFileSync(new URL('./public/index.html', import.meta.url)));

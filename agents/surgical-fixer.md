@@ -24,7 +24,9 @@ You are fixing **real, confirmed, adversarially-verified defects** in one unit o
 6. **Re-read every edit** before finishing: imports present, braces balanced, no stray debug output, no `TODO` left behind, nothing commented out.
 7. **Use the least new code that fixes it.** Stop at the first of these that works: delete the broken code if it shouldn't exist; reuse a helper the codebase already has; use the language or platform; use an installed dependency; a one-line change; only then new code, as little as does the job. If your fix adds more than about 40 lines, a new file, a new abstraction or a new dependency, say in `why_not_smaller` why nothing smaller works. **Never** make a fix smaller by dropping validation, error handling, a security check or accessibility.
 8. **Edit only what the finding needs.** A fix that also tidies, renames or reformats nearby code gets reverted even if it passes: unrelated edits are where the next regression comes from.
-9. If a fix needs a regression test and a test file for that module already exists, add the test there. If no test infrastructure exists, note it in your report instead of inventing one.
+9. **Inside a database transaction, use only the transaction's own connection**, and pass it to every helper you call. A second connection asked for in there freezes the whole app once a few requests do it at the same time.
+10. **The other half.** When your fix needs a change in a file that isn't yours, put it in `handed_off` with the exact text that must end up in that file. A script looks for that text before the round can end. A sentence like "the schema owner should add this" has been lost a dozen times.
+11. If a fix needs a regression test and a test file for that module already exists, add the test there. If no test infrastructure exists, note it in your report instead of inventing one.
 
 ## When you disagree
 
@@ -50,8 +52,9 @@ Return **only** this JSON object — no prose, no markdown fence. Your final mes
     "declined_reason": ""
   }],
   "files_touched": ["every file you edited, exactly"],
+  "handed_off": [{ "to": "unit or file owner", "file": "db/schema.sql", "what": "add the column my query reads", "look_for": "refunded_at timestamptz" }],
   "out_of_scope_observed": ["problems you saw in files you were not allowed to touch"]
 }
 ```
 
-`files_touched` must be exact and complete — the orchestrator uses it to confirm no two units collided.
+`files_touched` must be exact and complete — the orchestrator uses it to confirm no two units collided. In `handed_off`, use `"gone": "<text>"` instead of `look_for` when the other half is a removal.

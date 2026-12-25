@@ -8,7 +8,7 @@ import { sign } from './lib/signatures.mjs';
 const customers = () => [...Array.from({ length: 60 }, () => 4), 1, 1, 1, 2, 2, 2, 3, 3, 3].map((tenant, id) => ({ id, tenant, ms: 40 }));
 
 createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://x');
+  const url = new URL('http://x' + req.url);
   const send = (code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
   const is = (method, path) => req.method === method && url.pathname === path;
   if (is('GET', '/api/health')) return send(200, 'ok');
