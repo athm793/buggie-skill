@@ -55,7 +55,7 @@ Record pass, fail or N/A per surface. In a crew run you cannot write files, so r
 | A3 | Every page has its own browser-tab title, most specific part first ("Invoice 204 · App"); no "Vite App" or bare app name | probe | D |
 | A4 | The page heading matches the link that led there | do | D |
 | A5 | Buttons say what they do ("Send invoice"), not "OK", "Submit", "Yes" or "Click here" | probe | D |
-| A6 | Things that can be clicked look clickable; things that can't, don't | do | D |
+| A6 | Things that can be clicked look clickable **before** I hover, clickable rows included; things that can't, don't | do | D |
 | A7 | Icon-only buttons show their name on hover and focus, not just to screen readers | probe | D |
 | A8 | Actions are visible without hovering, or have another way in. Hover-only actions don't exist on a phone | probe + do | D |
 | A9 | A greyed-out control says why, next to it or on hover/focus | probe | D |
@@ -71,7 +71,7 @@ Record pass, fail or N/A per surface. In a crew run you cannot write files, so r
 | # | Check | How | Kind |
 |---|---|---|---|
 | B1 | A new user reaches something useful without filling in things that could wait | do | P |
-| B2 | Every empty screen says what will appear here and offers the action that fills it | probe + do | D |
+| B2 | Every empty screen says what I'll get from it and offers the action that fills it, if I'm able to. A section that can't apply to me is left out, not shown empty; a locked or paid feature stays, with what unlocks it | probe + do | D |
 | B3 | "Nothing yet", "nothing matches your filters" and "couldn't load" are three different messages | do | D |
 | B4 | Tours and tips can be skipped, don't come back, and can be found again | do | D |
 | B5 | Sign-up asks only for what is needed now; optional fields say so | do | P |
@@ -90,7 +90,7 @@ Record pass, fail or N/A per surface. In a crew run you cannot write files, so r
 | C3 | Enter submits where people expect it; in multi-line boxes Enter adds a line | do + probe | D |
 | C4 | Enter while picking a character in Japanese, Chinese or Korean does not submit | scan | D |
 | C5 | The first field is focused when a form or dialog opens (not on phones, where the keyboard hides the page) | do | P |
-| C6 | Rules are stated **before** I break them: length, format, allowed characters, password rules | probe | D |
+| C6 | Rules are stated **before** I break them: length, format, allowed characters, password rules. That is the only standing text a field needs besides its label: a line that repeats the label is a finding (L19) | probe | D |
 | C7 | Errors appear next to the field, on leaving it or on submit, say how to fix it, and clear once fixed | do | D |
 | C8 | On submit, the page moves to the first error. All errors show at once, not one per attempt | do | D |
 | C9 | Required or optional is marked consistently | probe | D |
@@ -242,7 +242,7 @@ Record pass, fail or N/A per surface. In a crew run you cannot write files, so r
 
 ### L. Overcomplication and nesting
 
-Every feature added makes every other one harder to find. This section looks for what to **remove, merge, flatten or hide until needed**. Start from `.buggie/feature-map.md`, which lists every screen, tab, dialog and state from the code. Walk it: add what you meet that isn't on it, and note for each row its click depth and how often its job is done (daily / sometimes / rare). Most rows L1–L20 can be read off that.
+Every feature added makes every other one harder to find. This section looks for what to **remove, merge, flatten or hide until needed**. Start from `.buggie/feature-map.md`, which lists every screen, tab, dialog and state from the code. Walk it: add what you meet that isn't on it, and note for each row its click depth and how often its job is done (daily / sometimes / rare). Most rows outside L21–L28 can be read off that.
 
 | # | Check | How | Kind |
 |---|---|---|---|
@@ -264,8 +264,14 @@ Every feature added makes every other one harder to find. This section looks for
 | L16 | Simple things don't need the app's internal model explained first (create a workspace, then a project, then a board, to write one note) | do | D |
 | L17 | No nested ownership people must keep in their head: which of three levels a setting, permission or filter applies to is stated where it's set | do | D |
 | L18 | Filters start simple. And/or groups inside groups appear only if I ask for them | do | P |
-| L19 | Text explains the exception, not the obvious. If a control needs a paragraph beside it, the control is the problem | do | P |
+| L19 | Text explains the exception, not the obvious. Cover each sublabel, subtitle and helper line: if I'd still act the same, delete it; useful but secondary goes in a tooltip. If a control needs a paragraph beside it, the control is the problem | do | P |
 | L20 | No dead weight: features with nothing in them, switched off, "coming soon", or that no journey touches | do + data | P |
+| L29 | Each fact appears once on a page: not in the heading, the card and the table | probe (sentences) + do | P |
+| L30 | Every count, timestamp, total and share bar shown is one somebody acts on. Ask what they'd do differently if it changed; "nothing" means it goes | do | P |
+| L31 | Summary first: long lists inside a page show the first few and "Show more", with the total. A main list has search and paging instead (F1) | do | P |
+| L32 | Each control sits next to the thing it changes | do | D |
+| L33 | Brands, integrations and payment methods are shown by their logo, named for screen readers | do | P |
+| L34 | Simple isn't bland: each screen keeps one strong thing the eye lands on (3.6 V14) | do | P |
 
 #### Too complex and too long: limits, not opinions
 
@@ -289,11 +295,11 @@ Judge **every main screen, once per audience** (the maker's side and the visitor
 - An editor or a trading screen can earn an exception: write down the reason and who confirmed it. "Its users are experts" is a guess until someone says so.
 - Return a **judged table** in COVERAGE as `screens`: one line per main screen, audience and size, and `largest_records`. A main screen without one is a HIGH gap, however it was skipped.
 
-**Judging L1–L20.** The numbers (2 clicks, one menu level) are where to look, not the verdict. An editor or trading screen is dense because its users need it dense. An L1–L20 finding must show the cost: a longer effort budget, a wrong turn you actually took, or a duplicate you can name on the map.
+**Judging L1–L20 and L29–L34.** The numbers (2 clicks, one menu level) are where to look, not the verdict. An editor or trading screen is dense because its users need it dense. A finding from these rows must show the cost: a longer effort budget, a wrong turn you actually took, or a duplicate you can name on the map.
 
 **Every finding names the simpler version**: what goes, what merges into what, what moves up, and that **everything people could do before is still possible**. "Too complex" with no simpler version is not a finding. Removing a feature is always a proposal and needs evidence that it's unused.
 
-**Check the rest of this report against this section.** Shortcuts, saved views, tooltips and hints from A–K are themselves additions. Before proposing one, ask whether removing a step would do the job instead, and never propose more than one new visible control per screen.
+**Check the rest of this report against this section.** Shortcuts, saved views, tooltips and hints from A–K are themselves additions. Before proposing one, ask whether removing a step would do the job instead, and never propose more than one new visible control per screen. New text counts too: a proposal to explain something comes after the proposal to make it need no explaining.
 
 ## Severity
 

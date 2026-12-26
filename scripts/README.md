@@ -92,7 +92,7 @@ Honest limit: identity is anchored to a natural-language claim, so heavily rewor
 
 Browser code, so it never executes from a shell. It is the measurement half of Phase 2.7·M: twenty computed-style
 checks (the original twelve plus `fit()` for text fitting, `variants()` for distinct looks per control role, `brand()` for
-unbranded defaults and off-token values, and `qol()` and `ease()` for quality-of-life and ease-of-use gaps, and `nesting()` for overcomplication, `burden()` for overloaded screens and long pages, and `principles()` for design principles). Configure it per app with
+unbranded defaults and off-token values, and `qol()` and `ease()` for quality-of-life and ease-of-use gaps, and `nesting()` for overcomplication, `burden()` for overloaded screens and long pages, `principles()` for design principles, and `quiet()` for what could be removed). Configure it per app with
 `window.__AUDIT_CONFIG` (overlay selector, enhanced-select marker, floating layers, brand tokens). The original twelve — dead space, translucent status fills, non-tabular digits, un-enhanced native selects, table header
 parity/sortability/sentence case, horizontal overflow, missing hover/press, native `title=`, resting shadows, vibe
 tells, CLS/wrapping — plus `enumerate()`, whose DOM-order list of every interactive node **is** the sweep checklist.
@@ -115,7 +115,7 @@ wrapping is `Range.getClientRects().length`, never `scrollHeight/lineHeight`; en
 
 ## What each scanner checks
 
-**slop-scan.mjs** — grep + heuristic for the ranked tells: AI-purple/violet gradients, gradient hero text, neon glow, emoji-as-icons, Inter-default, left-border rails, all-caps eyebrows, over-rounding, mesh blobs, placeholder content, generic copy, and permanent-dark-theme (dark bg + no toggle). HIGH tells gate CI; MED tells are review-only. Each hit prints the file:line and the anchored cure.
+**slop-scan.mjs** — grep + heuristic for the ranked tells: AI-purple/violet gradients, gradient hero text, neon glow, emoji-as-icons, Inter-default, left-border rails, all-caps eyebrows, over-rounding, mesh blobs, placeholder content, generic copy, sparkle icons, facts joined with `·` or `|`, decorative characters, zero-padded numbering, round marketing numbers, slogan phrasing, selected states that change font weight, pulsing dots, smoothed chart lines, and permanent-dark-theme (dark bg + no toggle). HIGH tells gate CI; MED tells are review-only. Each hit prints the file:line and the anchored cure.
 
 **sec-scan.mjs** — the CRITICAL few that actually breach AI-generated apps: hardcoded/`NEXT_PUBLIC_` secrets, `.env` committed or in git history, Supabase-without-RLS-evidence, Firebase `if true` rules, unauthenticated mutation API routes (Next.js `app/`+`pages/api`), plus XSS sinks, `*` CORS, and unresolved/possibly-hallucinated dependencies.
 

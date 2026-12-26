@@ -66,6 +66,7 @@ node ~/.claude/buggie/scripts/screen-check.mjs --mock "<mockup.html>" --out "<ru
 ```
 
 - If the redesign drops or merges something on purpose, say so in the first line you write about it.
+- For a large redesign, draw about three options that differ in **structure** (what is on the screen and where), not in colour, and wait for a choice before writing code. Each one covers every row, as above.
 
 ## 6. After the last feature
 

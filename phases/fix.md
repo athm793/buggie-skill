@@ -149,3 +149,14 @@ Per-fix quality bar, unchanged from v2 and enforced on every unit: root cause tr
 - A script that cron runs must be 755 in git: a synced file keeps its git mode.
 - A fix that depends on how a model answers is only proven by the real model; a fake one proves the parsing. Ask the person for one cheap run, with its likely cost. Without their yes, mark the fix `best-effort`.
 - Long inline shell commands get refused by the safety check. Write the script to a file and run that.
+
+### After a rebuilt screen: lessons that held
+
+- Have two fresh agents (one on screens, one on server and workers) read the finished change against the original
+  findings. After a build that passed every hands-on test they still found 24 faults, three of them serious.
+- The faults hands-on tests miss: progress that only moves after a reload, a saved old setting that a new button
+  quietly triggers, a window whose first field is inside a closed `<details>`. `getClientRects()` still counts such a
+  field as visible; use `el.checkVisibility()`.
+- Test scripts must wait for the screen itself (`waitForSelector`), not a fixed time. Run failing ones alone before
+  believing them, and check each remaining failure directly in the page before calling it the script's fault.
+- `navigator.sendBeacon` posts don't show as page requests in puppeteer: check the stored rows instead.

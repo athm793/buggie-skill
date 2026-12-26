@@ -6,7 +6,7 @@ takes the first one to the end: it opens every screen, sends the four to six spe
 needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
 that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 4.0.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
+**Version 4.1.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 
@@ -244,7 +244,7 @@ The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`.
 
 Several 3.5 features adapt ideas from [gstack](https://github.com/garrytan/gstack) (the fix-loop brakes, the second model, project learnings, review-bot triage, the task check, the quiet-traps list) and [Ponytail](https://github.com/DietrichGebert/ponytail) (the smallest-fix ladder and the unnecessary-code and shortcut checks).
 
-The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
+The design-tell and AI-code security catalogues build on public work credited in `phases/appendix-a-slop.md` and `phases/appendix-b-security.md`: `vibecoded-design-tells`, `awesome-design-md`, `deslop-ui`, `awesome-ai-tools-for-ui`, `vibe-security`, `vibe-check` and `vibe-coding-checklist`.
 
 The design principles come from Nielsen Norman Group's [ten usability heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/), Jon Yablonski's [Laws of UX](https://lawsofux.com/), [WCAG 2.2](https://www.w3.org/TR/WCAG22/), Google's [Web Vitals](https://web.dev/articles/vitals) and HEART framework, and Apple's and Android's published guidance. The work-distribution and vendor-limit checks draw on Google's [SRE book](https://sre.google/sre-book/table-of-contents/), the [Amazon Builders' Library](https://aws.amazon.com/builders-library/) and Brendan Gregg's [USE method](https://www.brendangregg.com/usemethod.html).
 

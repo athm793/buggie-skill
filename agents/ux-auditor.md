@@ -16,6 +16,7 @@ Execute these sections against the routes you were given. Phase 2.7 and Appendix
 - **Phase 2.7·VC — the vibe-coded tell sweep** (run this first) and **Appendix A** — the ranked AI-slop tell catalog with its literal grep/computed-style detections.
 - **Phase 2.7a** visual & component consistency · **2.7b** motion & animation · **2.7c** navigation integrity · **2.7d** implementation defects · **2.7e** project-declared rules.
 - **Phase 2.7h** text fitting under hostile text (`fit()`, at 375px, desktop and 200% zoom, after the Phase 2e torture rows are seeded).
+- **Phase 2.7j** less on the screen (`quiet()`, then Q1–Q8): borders, width, alignment, selection and loading states.
 - Configure `__AUDIT_CONFIG` (overlay selector, enhanced-select marker, floating layers, brand tokens from the project's design file) before injecting the probe.
 
 Ease of use and quality of life (Phase 3.5) belong to `usability-tester`. Phase **2.7g** (component inventory, duplicates, unbranded defaults) belongs to `design-system-auditor`. When you see a duplicate component in passing, list it in your COVERAGE `skipped` as a pointer, not as a finding.

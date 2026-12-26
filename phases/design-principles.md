@@ -54,7 +54,7 @@ Fill in one row per principle: **pass, fail or N/A, with the evidence**. A pass 
 
 ## Step 2 — conventions people already know
 
-List the app's 5–10 standard parts (sign-in, search, cart, checkout, settings, table, filters, editor, calendar, notifications) and record, for each, where it is, what it looks like and how it behaves. Compare with **two or three well-known products in the same category**, opened and looked at, never from memory. If you can't open them, use the platform's published guidance and say so.
+List the app's 5–10 standard parts (sign-in, search, cart, checkout, settings, table, filters, editor, calendar, notifications) and record, for each, where it is, what it looks like and how it behaves. Compare with **two or three well-known products in the same category**, opened and looked at, never from memory. If you can't open them, use the platform's published guidance and say so. If a design-research tool or connector is already available in the session, use it for this step.
 
 | # | Check | Kind |
 |---|---|---|
@@ -84,6 +84,8 @@ Run `__AUDIT.principles()` on every surface, at 375px and desktop, then judge.
 | V10 | Things that are equal look equal; one stays loud | do | P |
 | V11 | Interface movement is short (about 100–400ms), explains where something came from or went, and never makes people wait | probe | P |
 | V12 | Fixed bars leave the content most of the screen, on a phone in landscape too | probe | D |
+| V13 | On a 14-inch laptop (about 1440×780 inside the browser) the main content starts, and its main action shows, without scrolling | do | D |
+| V14 | One dominant element per view. Name it in a word; if two people would name different things, there isn't one | do | P |
 
 ## Step 4 — words
 
@@ -122,7 +124,7 @@ Mark each block N/A with a reason when the product doesn't have it.
 
 | # | Surface | Check |
 |---|---|---|
-| Y1 | **Charts** | The type fits the question. Bars start at zero. Axes, units, period and source are stated. Series labelled directly or by more than colour. Exact values reachable by mouse, touch and keyboard. No data, one point and partial periods are drawn honestly. No 3D, no two scales on one chart without strong labelling |
+| Y1 | **Charts** | The type fits the question. Bars start at zero. Axes, units, period and source are stated. Series labelled directly or by more than colour. Exact values reachable by mouse, touch and keyboard. No data, one point and partial periods are drawn honestly: a point with no neighbours gets a visible mark, or it vanishes from a line chart. Straight lines between points, since a smoothed curve draws values nobody measured, and square bar ends, so the length is exact. No 3D, no two scales on one chart without strong labelling |
 | Y2 | **Dashboards** | Each number answers a question somebody acts on, says compared with what, and opens the records behind it. The most urgent thing is first |
 | Y3 | **Landing pages** | What it is, who it's for and what to do are clear without scrolling. The proof is real and near the claim. One main action, repeated, not competing |
 | Y4 | **Pricing and checkout** | Full cost, tax and renewal before the last step. Guest checkout where an account isn't needed. The order can be reviewed and edited. A failed payment keeps everything and charges nothing twice. The receipt arrives |

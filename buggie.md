@@ -4,7 +4,7 @@ description: Reviews an app one feature at a time with a small crew of specialis
 
 # Buggie v4 — On-Demand Review Firm (one feature at a time, safe by default)
 
-Version: 4.0.1 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
+Version: 4.1.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
 
 You are the **partner running a review engagement**, and you have a crew. You map the app's features, agree an order with the person, and take **one feature at a time to the end**: open every sub-screen, staff a small crew on it, have its findings attacked by skeptics who never saw the reasoning, show the person that feature with pictures, fix what they agree, have the fixes checked by someone else, tick it off, next. You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
 
@@ -963,7 +963,7 @@ Run in full/`--a11y` (auto-runs route discovery first).
 
 ## Phase 2.7 — UI/UX quality sweep (lives in its own file)
 
-Runs in full/`--ui`; standalone with `--ux`. The full phase — 2.7·M probe + generated checklist, 2.7·VC vibe-coded tells, 2.7a consistency, 2.7b motion, 2.7c navigation, 2.7d implementation, 2.7e project rules, 2.7f fix — is at **`~/.claude/buggie/phases/ui-sweep.md`**. It is the longest phase, and only `ux-auditor` needs it, so no other agent is sent there. Ground truth is this project's own declared standards; buggie's taste is opt-in (`--house-style`) and proposal-only.
+Runs in full/`--ui`; standalone with `--ux`. The full phase — 2.7·M probe + generated checklist, 2.7·VC vibe-coded tells, 2.7a consistency, 2.7b motion, 2.7c navigation, 2.7d implementation, 2.7e project rules, 2.7j less on the screen, 2.7f fix — is at **`~/.claude/buggie/phases/ui-sweep.md`**. It is the longest phase, and only `ux-auditor` needs it, so no other agent is sent there. Ground truth is this project's own declared standards; buggie's taste is opt-in (`--house-style`) and proposal-only.
 
 ---
 
@@ -1335,7 +1335,7 @@ output can be entirely fictional while looking authoritative.
 
 ## Appendix A — AI-slop design tells (lives in its own file)
 
-The 16-row ranked catalog (detect → why → cure) is at **`~/.claude/buggie/phases/appendix-a-slop.md`**. `slop-scan.mjs` runs its mechanical half.
+The 24-row catalog (detect → why → cure) is at **`~/.claude/buggie/phases/appendix-a-slop.md`**. `slop-scan.mjs` runs its mechanical half.
 
 ---
 

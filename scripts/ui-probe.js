@@ -177,6 +177,31 @@ window.__AUDIT = (() => {
         if (/pulse|blink/i.test(s.animationName)) out.push({ sel: sel(el), kind: "live-pulse", v: s.animationName }); }
       return out; },
 
+    /** Appendix A 10-23, 2.7j, 3.5 L29 — LESS ON THE SCREEN. What could be removed or said by the layout instead. */
+    quiet() { const out = []; const add = (el, kind, extra = {}) => out.push({ sel: sel(el), kind, ...extra });
+      const txt = (el) => (el.innerText ?? el.textContent ?? "").trim().replace(/\s+/g, " ");
+      const CODE = "code,pre,kbd,samp,textarea,[contenteditable=true],[class*=code],[class*=terminal]", ROW = "tr,li,[role=row],[role=listitem],nav";
+      // The element that owns the text: inline children (<b>, <span>) are part of it, and only the innermost match is reported.
+      const own = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join("").trim();
+      const seen = new Map();
+      for (const el of all("*")) { if (el.closest("svg")) continue; const mine = own(el); if (!mine || el.closest(CODE)) continue; const t = txt(el), s = cs(el);
+        if (/(^|\s)[·•|](\s|$)/.test(mine) && /\S\s*[·•|]\s*\S/.test(txt(el.parentElement || el))) add(el, "separator-chars", { text: t.slice(0, 50) });
+        if (el.matches("h1,h2,h3,h4,h5,h6,li") && /^[¶§※❖◆✦▸→]/.test(t)) add(el, "decorative-char", { text: t.slice(0, 40) });
+        if (!el.closest("table,time") && /^0[1-9]\.?$/.test(t)) add(el, "zero-numbering", { text: t });
+        // Styled capitals, or two typed words: "PDF", "README" and "ID" are names. Table headers are tables()'s job.
+        if (!el.closest("th") && (s.textTransform === "uppercase" && /[A-Za-z]{4}/.test(t) || t === t.toUpperCase() && /[A-Z]{2,} [A-Z]{2,}/.test(t)) && parseFloat(s.fontSize) <= 14) add(el, "all-caps-label", { text: t.slice(0, 40) });
+        if (/^[^,]*(mono|courier|consolas|menlo)/i.test(s.fontFamily) && /[a-z]{2,} [a-z]{2,} [a-z]{2,}/i.test(t)) add(el, "monospace-prose", { text: t.slice(0, 40) });
+        if (t.length >= 20 && t.split(" ").length >= 4 && !el.closest(ROW + ",[aria-hidden=true]") && !el.matches(INTERACTIVE)) { const k = t.toLowerCase(); seen.set(k, [...(seen.get(k) || []), el]); } }
+      for (const [k, v] of seen) { const outer = v.filter((e) => !v.some((o) => o !== e && o.contains(e))); if (outer.length > 1) add(outer[1], "same-sentence-twice", { text: k.slice(0, 50), times: outer.length }); }
+      for (const el of scope().querySelectorAll("svg[class*=sparkle i],[data-icon*=sparkle i],[data-lucide*=sparkle i],i[class*=sparkle i]")) if (shown(el)) add(el, "sparkle-icon");
+      // One badge text on 80% of a list's rows (5 or more) marks the normal case, not the exception.
+      for (const list of all("table tbody,ul,ol,[role=rowgroup],[role=list]")) { const rows = [...list.children].filter(shown); if (rows.length < 5) continue; const n = new Map();
+        for (const r of rows) for (const t of new Set([...r.querySelectorAll("[class*=badge],[class*=pill],[class*=chip],[class*=tag],[class*=status]")].filter(shown).map(txt))) if (t) n.set(t, (n.get(t) || 0) + 1);
+        for (const [t, c] of n) if (c / rows.length >= 0.8) add(list, "badge-says-the-default", { text: t.slice(0, 24), rows: c, of: rows.length }); }
+      for (const l of all("[role=tablist],nav")) { const it = [...l.querySelectorAll("[role=tab],a[href],button")].filter(shown), on = (e) => e.matches("[aria-selected=true],[aria-current]:not([aria-current=false]),[data-state=active]");
+        const a = it.find(on), b = a && it.find((e) => !on(e) && e.parentElement.parentElement === a.parentElement.parentElement); if (b && cs(a).fontWeight !== cs(b).fontWeight) add(a, "selection-changes-weight", { chosen: cs(a).fontWeight, others: cs(b).fontWeight }); }
+      return out; },
+
     /** Content that can change length without a reserved box, and text that wraps where it should clip.
      *  The wrap test only looks at TEXT-ONLY nodes: an element with an icon child has a scrollHeight
      *  taller than its line-height for reasons that have nothing to do with wrapping, and counting
@@ -604,7 +629,7 @@ window.__AUDIT = (() => {
 
     snapshot(id) { const raw = { dead: this.dead(), soft: this.soft(), digits: this.digits(), natives: this.natives(),
         overflow: this.overflow(), feedback: this.feedback(), titles: this.titles(),
-        shadows: this.shadows(), tells: this.tells(), cls: this.cls(), fit: this.fit(), qol: this.qol(), ease: this.ease() };
+        shadows: this.shadows(), tells: this.tells(), quiet: this.quiet(), cls: this.cls(), fit: this.fit(), qol: this.qol(), ease: this.ease() };
       const nest = this.nesting(); raw.nesting = nest.hits; const pr = this.principles(); raw.principles = pr.hits;
       const r = { id, url: location.href, hash: location.hash, vw: VW(), vh: VH(),
         tables: this.tables(), controls: this.enumerate(), variants: this.variants(), brand: this.brand(), burden: this.burden(CFG.burden || {}), load: { ...nest.load, textSizes: pr.textSizes, leftEdges: pr.leftEdges, loneEdges: pr.loneEdges } };

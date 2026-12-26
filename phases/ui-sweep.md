@@ -42,6 +42,7 @@ copy and pass the file's contents to `page.evaluate`. Each check maps to one sta
 | `ease()` | the measurable ease-of-use rows: vague labels, disabled with no reason, hover-only actions, raw values and statuses, wrong plurals, unstated rules, rows that are not links, small targets, empty screens with no next step | 3.5 |
 | `nesting()` | dialogs on dialogs, tabs in tabs, third-level menus, boxes in boxes, scroll boxes in scroll boxes, repeated actions; plus `load`, how much one screen asks for at once | 3.5 L |
 | `principles()` | labels nearer the wrong field, headings nearer what came before, heading sizes out of order, colour as the only signal, stretched, blurry or broken pictures, slow responses, fixed bars, right-to-left text laid out left to right, missing share details | 3.6 |
+| `quiet()` | what could go: facts joined by `·` or `\|`, small all-caps labels, "01" numbering, sparkle icons, monospace prose, a badge on nearly every row, one sentence shown twice, a chosen tab that turns bold | Appendix A 10–23, 2.7j, 3.5 L29 |
 | `enumerate()` | **every interactive node in document order** | this output *is* the checklist |
 
 **Configure it for the app first.** Set `window.__AUDIT_CONFIG` before injecting: the app's overlay selector, its enhanced-select marker, extra floating layers, and above all `tokens` (brand colours, radii, fonts from the project's design file). Without tokens, `brand()` can still find browser and framework defaults but cannot say what is off-brand.
@@ -201,9 +202,27 @@ Then by hand, for each list and detail surface:
 
 Now Phase 3.5, in `ease-of-use.md`, owned by `usability-tester`. `ux-auditor` does not run it.
 
+### 2.7j — Less on the screen: borders, width, alignment, loading (Category: consistency / ui)
+
+Run `__AUDIT.quiet()` on every surface, then check these. Text people typed themselves (a video title holding `|`, a name in capitals) is their content, not a finding. What to remove from a screen's **content** is 3.5 L19 and L29–L34; this is its construction.
+
+| # | Check | How |
+|---|---|---|
+| Q1 | The fewest borders that still work, and never one inside another. Space separates first (3.6 V9) | `nesting()` `deepestBox` of 2 is already worth a look; 3 is L4 |
+| Q2 | Pages use the project's shared container. Inside it, content uses the width there is before it wraps or truncates. A cap belongs on long body text (3.5 I7), short forms and standalone cards, not on headings or table cells | measure the text's box against its parent: truncated or wrapped with room beside it is a finding |
+| Q3 | Padding sits on the parent, not repeated on each child, where one child soon differs | read the component; siblings whose left edges differ by a few px are the symptom |
+| Q4 | One alignment per section: no centred heading over left-aligned text over a right-aligned button | `text-align` and left edges within a section |
+| Q5 | Choosing or hovering never changes font weight or border width, which moves everything beside it. Show it with colour, background or an underline whose space is reserved | `quiet()` `selection-changes-weight`; compare the row's width before and after |
+| Q6 | One loading placeholder, shaped like what replaces it. No skeleton followed by another skeleton or a spinner, and **no "nothing here yet" flashing before the data arrives** | slow the network (Slow 4G), screenshot every 200 ms from click to content, and count the different states |
+| Q7 | Hierarchy comes from size and weight first. Colour is for meaning (3.6 S3): cover the colours and the order of importance is still clear | greyscale screenshot (`filter: grayscale(1)`) |
+| Q8 | A change to one page was made on all its sibling pages: same header, filters, row height and empty state | put the siblings' screenshots side by side |
+
+Q5 and the empty flash in Q6 are defects. The rest are LOW and grouped, unless you can show the harm.
+
 ### 2.7f — Fix & propose (only when --fix; otherwise report)
 - Propose/apply fixes **only using components and tokens that exist in this project** (found in 0a). If a needed shared component doesn't exist, say so — never invent or import one from another repo (no hardcoded `Pagination`/`stickyUnderTabs()`).
 - Every motion fix must include a `prefers-reduced-motion` guard, use the project's existing motion system (don't introduce a second animation library), and animate `transform/opacity` (not layout properties). Re-verify in-and-out (entrance + exit) and with reduced-motion emulated before considering it done.
+- **Remove before you add.** Clean up a screen by deleting what the job doesn't need, then look at the result and delete once more, and only then restyle. What goes takes its code with it: the props, queries, endpoints, translations and styles only it used (`lean-scan.mjs` finds what was left behind). Removing something people use is still a proposal (3.5 L).
 - Buggie **never rewrites the project's `CLAUDE.md`/standards on its own** — a rule worth adopting is *proposed* in the debrief for the user to accept.
 
 ### Typing speed on the largest record

@@ -1,5 +1,14 @@
 # Buggie changelog
 
+- **4.1.0** — **Less on the screen.** The rules of [gwevans/skills `deslop-ui`](https://github.com/gwevans/skills), checked one by one against what buggie already covered. The missing ones are added as checks with a way to detect them.
+  - **Eight more design tells** (Appendix A 17–24): sparkle icons, facts joined with `·` or `|`, decorative characters, a badge on everything, slogan copy, decorative icons, monospace as a style, pulsing dots. Upsell is a stated exception, and locked features stay visible.
+  - **2.7j, how a screen is built** (`ux-auditor`): borders, the shared container, padding on the parent, one alignment per section, selection that changes font weight, one skeleton and no empty message flashing before the data, greyscale hierarchy, sibling pages.
+  - **3.5 L29–L34, what a screen shows**: each fact once, only numbers somebody acts on, summary first, controls beside what they change, logos, one strong thing per screen. A6, B2, C6 and L19 sharpened.
+  - **3.6**: the main content on a 14-inch laptop, one dominant element, straight chart lines and visible lone points.
+  - **Fixing**: remove before you add, and take the code with it. Large redesigns start from about three structurally different options.
+  - **Probe `quiet()`** and nine new `slop-scan` tells, all MED, so no CI gate that passed starts failing.
+  - **Reconciled, not copied**: a field may still state a rule up front (C6), a small confirm may still open over a dialog (L1), browser-tab titles keep their separator (A3), and long body text keeps its width limit (I7).
+
 - **4.0.1** — Checks from a video page review.
   - **Tabs in sequence**: each tab is compared with itself opened directly, which finds class names two parts share.
   - **Typing speed on the largest record**, and how to find the style rules behind a slow one.
