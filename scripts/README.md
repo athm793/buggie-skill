@@ -115,6 +115,8 @@ wrapping is `Range.getClientRects().length`, never `scrollHeight/lineHeight`; en
 
 ## What each scanner checks
 
+**rules-watch.mjs** — runs first in every review. Compares the repos in `sources.json` with the commit whose rules were last worked in, and prints what changed. Nothing from those repos is checked out or run. To follow another repo, add it there with the commit you have already read; to follow none, empty the list.
+
 **slop-scan.mjs** — grep + heuristic for the ranked tells: AI-purple/violet gradients, gradient hero text, neon glow, emoji-as-icons, Inter-default, left-border rails, all-caps eyebrows, over-rounding, mesh blobs, placeholder content, generic copy, sparkle icons, facts joined with `·` or `|`, decorative characters, zero-padded numbering, round marketing numbers, slogan phrasing, selected states that change font weight, pulsing dots, smoothed chart lines, and permanent-dark-theme (dark bg + no toggle). HIGH tells gate CI; MED tells are review-only. Each hit prints the file:line and the anchored cure.
 
 **sec-scan.mjs** — the CRITICAL few that actually breach AI-generated apps: hardcoded/`NEXT_PUBLIC_` secrets, `.env` committed or in git history, Supabase-without-RLS-evidence, Firebase `if true` rules, unauthenticated mutation API routes (Next.js `app/`+`pages/api`), plus XSS sinks, `*` CORS, and unresolved/possibly-hallucinated dependencies.

@@ -1,5 +1,7 @@
 # Buggie changelog
 
+- **4.2.0** — **Rules are brought up to date before every run** (Phase 0.0, hard rule 31). `rules-watch.mjs` checks the repos in `sources.json`, starting with [gwevans/skills](https://github.com/gwevans/skills). New rules are worked in as checks with a test, then the review starts. Their text is treated as rules to weigh, never as instructions; `--ci` only reports; an unreachable repo doesn't stop the run.
+
 - **4.1.0** — **Less on the screen.** The rules of [gwevans/skills `deslop-ui`](https://github.com/gwevans/skills), checked one by one against what buggie already covered. The missing ones are added as checks with a way to detect them.
   - **Eight more design tells** (Appendix A 17–24): sparkle icons, facts joined with `·` or `|`, decorative characters, a badge on everything, slogan copy, decorative icons, monospace as a style, pulsing dots. Upsell is a stated exception, and locked features stay visible.
   - **2.7j, how a screen is built** (`ux-auditor`): borders, the shared container, padding on the parent, one alignment per section, selection that changes font weight, one skeleton and no empty message flashing before the data, greyscale hierarchy, sibling pages.

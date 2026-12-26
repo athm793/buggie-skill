@@ -219,3 +219,15 @@ test('slop-scan: the "less on the screen" tells are found, stay MED, and leave o
   const good = dir({ 'src/b.tsx': ['<title>Invoice 204 · App</title>', 'type A = Array<string> | null; const f = (x: Map<string, B> | C) => x > 1 || y;', '<p>{a || b}</p>', '<time>01:30</time>', '<td>1,204</td>', '<p>Card number, not the CVC</p>', "<a className={isActive ? 'bg-brand' : 'font-medium'}>x</a>", '<li>First</li>', '<Line type="linear" dataKey="v" />'].join('\n') });
   assert.deepEqual(run('slop-scan.mjs', good, '--json').json().findings.map((f) => f.id), []);
 });
+
+test('rules-watch: quiet when nothing changed, shows new rules, records them, survives rewritten history and a missing repo', () => {
+  const d = dir({ 'r/SKILL.md': '- Rule one\n' }), r = join(d, 'r'), f = join(d, 'sources.json');
+  const g = (...a) => execFileSync('git', ['-C', r, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const save = () => { g('add', '-A'); g('commit', '-qm', 'x'); return g('rev-parse', 'HEAD'); }, watch = (...a) => run('rules-watch.mjs', ...a, '--sources', f), list = (reviewed, url = r) => writeFileSync(f, JSON.stringify({ sources: [{ name: 'a/b', url, reviewed }] }));
+  g('init', '-q'); const one = save(); list(one); assert.equal(watch('check').code, 0);
+  writeFileSync(join(r, 'SKILL.md'), '- Rule one\n- Rule\u200b two\n'); const two = save(); const w = watch('check'); assert.equal(w.code, 3); assert.match(w.out, /\+- Rule two/); assert.ok(w.out.includes(two));
+  assert.equal(watch('check').code, 3, 'looking is not working them in'); assert.equal(watch('done', 'a/b', 'f'.repeat(40)).code, 2, 'a commit that does not exist'); assert.equal(watch('check').code, 3);
+  assert.equal(watch('done', 'a/b', two).code, 0); assert.equal(watch('check').code, 0);
+  list('e'.repeat(40)); const all = watch('check'); assert.equal(all.code, 3); assert.match(all.out, /rewritten[\s\S]*\+- Rule one/);
+  list(one, join(d, 'gone')); assert.equal(watch('check').code, 2);
+});

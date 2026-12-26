@@ -6,7 +6,7 @@ takes the first one to the end: it opens every screen, sends the four to six spe
 needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
 that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 4.1.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
+**Version 4.2.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 
@@ -185,6 +185,7 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 | `limit-check.mjs` | Compares that record with each vendor's limits: peak rate, most at once, share used, refusals, waits not obeyed |
 | `component-census.mjs` | Finds duplicate, near-copy, unused and raw-native components |
 | `ui-probe.js` | Measures a live page: layout, text fitting, component variants, brand drift, ease of use, nesting, overload and length, design principles |
+| `rules-watch.mjs` | First step of every run: checks the repos in `sources.json` for new rules, so buggie can add them before it reviews |
 | `slop-scan.mjs` | AI-generated design tells, exit 1 on a high one |
 | `sec-scan.mjs` | The security classes AI code ships broken, exit 1 on a critical |
 | `buggie-scan.mjs` | Both scans, one exit code |
