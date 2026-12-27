@@ -2,7 +2,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, cpSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync, cpSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -230,4 +230,21 @@ test('rules-watch: quiet when nothing changed, shows new rules, records them, su
   assert.equal(watch('done', 'a/b', two).code, 0); assert.equal(watch('check').code, 0);
   list('e'.repeat(40)); const all = watch('check'); assert.equal(all.code, 3); assert.match(all.out, /rewritten[\s\S]*\+- Rule one/);
   list(one, join(d, 'gone')); assert.equal(watch('check').code, 2);
+});
+
+test('collect: a hand-back is an answer, and --status tells finished, working, resumed and silent apart', () => {
+  const line = (type, ...content) => JSON.stringify({ type, message: { content } }); const back = line('assistant', { type: 'tool_use', name: 'SubagentHandback', input: { message: '[{"id":"S1-01","severity":"HIGH","claim":"x"},{"type":"COVERAGE"}]' } }) + '\n' + line('user', { type: 'tool_result', content: 'delivered' });
+  const busy = line('assistant', { type: 'tool_use', name: 'Bash', input: {} }); const d = dir({ 'agent-a1.jsonl': back, 'agent-b2.jsonl': busy, 'agent-c3.jsonl': `${back}\n${line('user', { type: 'text', text: 'One more thing.' })}`, 'agent-d4.jsonl': busy }); const r = dir(); const old = new Date(Date.now() - 20 * 60000); utimesSync(join(d, 'agent-d4.jsonl'), old, old);
+  const c = run('collect.mjs', r, 'S1=a1', '--transcripts', d); assert.equal(c.code, 0); assert.match(c.out, /S1: 1 HIGH/);
+  run('collect.mjs', r, 'B=b2', 'C=c3', '--transcripts', d); run('collect.mjs', r, 'K1=d4', '--to', 'skeptic', '--transcripts', d);
+  const s = run('collect.mjs', r, '--status', '--transcripts', d); assert.equal(s.code, 1); assert.match(s.out, /S1: finished/); assert.match(s.out, /B: working/); assert.match(s.out, /C: working/); assert.match(s.out, /skeptic\/K1: SILENT for 20 min/); assert.match(s.out, /2 working, 1 silent/);
+  assert.equal(run('collect.mjs', r, '--status', '--silent', '30', '--transcripts', d).code, 0);
+});
+
+test('ultra: never more than three agents at once', async () => {
+  const src = readFileSync(join(S, '..', 'workflows', 'ultra.mjs'), 'utf8').replace('export const meta', 'const meta'); let now = 0, peak = 0, calls = 0; const f = (i) => ({ type: 'BUG', severity: 'HIGH', confidence: 'PROBABLE', category: 'x', file: 'a.ts', anchor: `f${i}`, claim: `c${i}`, evidence: 'e' });
+  const agent = async (_p, o) => { calls++; peak = Math.max(peak, ++now); await new Promise((r) => setTimeout(r, 2)); now--; if (o.label === 'fails') throw new Error('agent died'); if (o.phase === 'Verify') return { verdict: 'UPHELD', reason: 'r', evidence: 'e' }; if (o.label === 'twins:signatures') return { signatures: [] }; if (o.phase === 'Completeness') return { gaps: [], dry: true }; return { findings: [f(1), f(2)], coverage: { covered: [], skipped: [], depth: [] } }; };
+  const parallel = (fs) => Promise.all(fs.map((x) => x().catch(() => null))); const pipeline = (items, ...steps) => Promise.all(items.map(async (it) => { try { let v = it; for (const s of steps) v = await s(v, it); return v; } catch { return null; } }));
+  const roster = [...Array(8)].map((_, i) => ({ agent: 'a', brief: 'b', files: 'c', label: i === 2 ? 'fails' : `u${i}` })); const AsyncFunction = (async () => {}).constructor;
+  const out = await new AsyncFunction('args', 'agent', 'parallel', 'pipeline', 'log', 'phase', 'budget', src)({ roster }, agent, parallel, pipeline, () => {}, () => {}, {}); assert.equal(peak, 3); assert.ok(calls > 40); assert.equal(out.findings.length, 14); assert.equal(out.converged, true);
 });

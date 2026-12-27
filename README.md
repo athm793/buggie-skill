@@ -6,7 +6,7 @@ takes the first one to the end: it opens every screen, sends the four to six spe
 needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
 that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 4.2.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
+**Version 4.3.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 
@@ -42,7 +42,7 @@ The production areas are 201 numbered checks, and ease of use, overcomplication 
 1. **The map.** A script reads your routes and components and lists every feature with its screens, tabs, dialogs and states, including the ones no menu or document mentions. Accounts, background work, backups and releases are on it too. You agree the order, and add anything it missed.
 2. **A clean start.** It runs your typecheck and tests first and records what already fails, so an old failure is never reported as a new finding, and starts a throwaway copy of the app to test against.
 3. **One feature, every screen.** Each screen, tab and dialog of the feature is opened for each kind of user, on a computer and a phone, with a picture and measurements. A script refuses to call the feature done while one is unopened.
-4. **A small crew.** Four to six specialists chosen for that feature. The ones not staffed are printed too, so you know which lens is missing. A flow tracer follows the feature's main job across every layer (screen, API, logic, database, jobs), because many bugs live between layers.
+4. **A small crew.** Four to six specialists chosen for that feature. The ones not staffed are printed too, so you know which lens is missing. At most three work at once; the rest wait their turn, and a check every five minutes restarts any that died. A flow tracer follows the feature's main job across every layer (screen, API, logic, database, jobs), because many bugs live between layers.
 5. **Adversarial verification.** Each finding goes to a skeptic that gets the claim and the location but not the reasoning, and tries to refute it. Refuted findings are logged with the reason, not hidden. Critical and high findings also get a second skeptic on a different model; if the two disagree, the finding is marked unverified with both reasons. On a pull request, every review-bot comment goes through the same check.
 6. **Twins and root causes.** Each confirmed bug is searched for across the whole repo, and findings are grouped by the missing mechanism behind them, so you can fix a cause once.
 7. **Your turn.** A short report on that feature: its screens, what is too complex or too long, what is broken, what it suggests. If a screen needs a redesign you get a mockup first, checked so that no sub-screen went missing from it.
@@ -123,7 +123,7 @@ Crew size:
 /buggie --ultra          Three skeptics on every finding, and a completeness critic that
                          loops until two rounds find nothing uncovered
 /buggie --solo           One agent, in sequence: right for a single file
-/buggie --crew N         Set the crew size yourself
+/buggie --crew N         Set the crew size yourself (three still run at a time)
 /buggie --no-verify      Skip the skeptics; what was only read is then capped at PROBABLE
 /buggie --second-model codex   Use Codex (or gemini) for the second opinion, on your own plan
 /buggie --ci             No prompts, no fixes, a report and an exit code

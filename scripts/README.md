@@ -39,7 +39,7 @@ Requires Node 18+ (ESM); `browser.mjs` and `screen-check.mjs` need Node 22+ and 
 
 **run-kit.mjs** — `new` makes the run folder and the briefs from `templates/`; `crew` prints the roster with its real count; `verdicts` applies the skeptics' verdicts and lists findings nobody judged; `left` gathers the test records agents couldn't delete, by exact id.
 
-**collect.mjs** — saves each agent's answer from its transcript, since most specialists can't write files.
+**collect.mjs** — saves each agent's answer from its transcript, since most specialists can't write files. `--status` says who is working, finished or silent for 10 minutes (`--silent N` to change it), and exits 1 when more than three are working or one is silent.
 
 **fix-gate.mjs** — `handoffs` checks that each half-fix one fixer left to another is in the code; `split` writes one diff per unit; `check` passes only when every handover is applied and every unit's current diff was reviewed clean by someone other than its fixer.
 
