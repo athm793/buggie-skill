@@ -4,12 +4,13 @@
 //
 //   node collect.mjs <runDir> S1=<agentId> D1=<agentId> ...        saves <runDir>/agents/S1.json ... and remembers the ids
 //   node collect.mjs <runDir>                                       again, for everyone it knows
-//   node collect.mjs <runDir> --status [--silent 10]               who is working, finished or silent; saves nothing
+//   node collect.mjs <runDir> --status [--silent 5]                who is working, finished or silent; with CPU, GPU and RAM; saves nothing
 //   options: --to <folder inside the run, default agents; also skeptic, fixes, review>  --only S1,D1  --transcripts <dir>
 // Exit 1 while any agent has no result yet. With --status: exit 1 when one is silent or more than three are working.
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { usage } from './usage.mjs';
 
 const argv = process.argv.slice(2); const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
 const pos = argv.filter((a, i) => !a.startsWith('--') && !['--to', '--only', '--transcripts', '--silent'].includes(argv[i - 1])); const run = pos[0];
@@ -28,12 +29,12 @@ export function parse(text) { const tries = []; for (const [a, b] of [['[', ']']
 
 // An answer comes as text, or through a tool call. A message from the main thread after it means the agent was resumed.
 const answerOf = (b) => (b.name === 'StructuredOutput' ? { v: b.input } : b.name === 'SubagentHandback' ? { v: parse(String(b.input?.message ?? '')) } : null);
-if (status) { const limit = Number(opt('--silent') || 10); let working = 0, silent = 0;
+if (status) { const limit = Number(opt('--silent') || 5); let working = 0, silent = 0;
   for (const [folder, ids] of Object.entries(all)) for (const [label, id] of Object.entries(ids)) { const name = folder === 'agents' ? label : `${folder}/${label}`; const p = paths.get(id); if (!p) { console.log(`${name}: no transcript for ${id}`); silent++; continue; }
     let done = false; for (const line of readFileSync(p, 'utf8').split('\n')) { let m; try { m = JSON.parse(line); } catch { continue; } const c = m.message?.content; const bs = Array.isArray(c) ? c : c ? [{ type: 'text', text: String(c) }] : [];
       for (const b of bs) { if (m.type === 'user' && b.type === 'text') done = false; else if (m.type === 'assistant' && b.type === 'text' && b.text.trim()) done = !!parse(b.text); else if (m.type === 'assistant' && b.type === 'tool_use') done = !!answerOf(b); } }
     const quiet = Math.floor((Date.now() - statSync(p).mtimeMs) / 60000); if (done) console.log(`${name}: finished`); else if (quiet >= limit) { silent++; console.log(`${name}: SILENT for ${quiet} min (${id}). Dead, paused, or waiting for a long command: look before stopping it`); } else { working++; console.log(`${name}: working, last wrote ${quiet} min ago`); } }
-  console.log(`${working} working, ${silent} silent${working > 3 ? '. MORE THAN THREE: pause the extras' : ''}`); process.exit(silent || working > 3 ? 1 : 0); }
+  console.log(`${working} working, ${silent} silent${working > 3 ? '. MORE THAN THREE: pause the extras' : ''}`); console.log(await usage()); process.exit(silent || working > 3 ? 1 : 0); }
 
 let missing = 0; const only = opt('--only')?.split(','); if (!Object.keys(known).some((l) => !only || only.includes(l))) { console.error(`nobody to collect for ${to}: check the labels and --to`); process.exit(2); }
 for (const [label, id] of Object.entries(known)) { if (only && !only.includes(label)) continue; const p = paths.get(id); if (!p) { console.log(`${label}: no transcript for ${id}`); missing++; continue; }

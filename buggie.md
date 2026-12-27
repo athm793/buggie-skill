@@ -306,16 +306,16 @@ Then, in this order, before anyone is dispatched:
 - When one finishes, save its answer with `collect.mjs` and start the next in the queue in the same turn. Don't wait for all three.
 - If more than three are ever running, pause the extras with `TaskStop` and resume them later with `SendMessage`. Their work is kept.
 
-**A looping check looks for dead ones.** Start it in the same turn as the first agents: `CronCreate`, every 5 minutes (`*/5 * * * *`), or `/loop 5m` where there is no `CronCreate`. If neither exists, run the same check yourself each time an agent reports, and say so in the config block. Each time it fires:
+**A looping check looks for dead ones.** Start it in the same turn as the first agents: `CronCreate`, every 3 minutes (`*/3 * * * *`), or `/loop 3m` where there is no `CronCreate`. If the person's own setup already runs such a check in this session (a hook that sends one), use that and don't start a second. If neither tool exists, run the same check yourself each time an agent reports, and say so in the config block. Each time it fires:
 
-1. `node ~/.claude/buggie/scripts/collect.mjs "<run>" --status` prints who has finished, who is working, and who has written nothing for 10 minutes. It reads transcripts, so it can't see that you paused someone: keep the queue and the paused ones in `RESUME.md`.
+1. `node ~/.claude/buggie/scripts/collect.mjs "<run>" --status` prints who has finished, who is working, and who has written nothing for 5 minutes, then what the session is running with CPU, GPU and RAM, the heaviest other programs, and the totals for the machine. It reads transcripts, so it can't see that you paused someone: keep the queue and the paused ones in `RESUME.md`.
 2. **Silent isn't always dead.** Look for a long command of its own still running (a build, a load test). If there is one, leave it.
 3. A dead one: `TaskStop`, then resume it once with `SendMessage`. If it goes silent again, stop it and start a new agent with the same brief and what the old one had found.
 4. Clean up what finished and stopped agents left running: browsers, servers, scripts. Only processes this run started, by PID, after looking at what each one is.
 5. Fill any free place from the queue.
 6. Nothing left to run: delete the check (`CronDelete`). Never leave it behind after the run.
 
-Say nothing to the person unless something was stopped, replaced or broken.
+**Report every time, even when nothing is wrong**, in one or two short lines: how many are working and on what, anything stopped, replaced or cleaned up and why, and the usage: the session's CPU and RAM, and the machine's CPU, GPU and RAM. Subagents run inside Claude and have no figure of their own; say so rather than guess one.
 
 What every agent needs is written once, in the run's `BRIEF.md` (made by `run-kit.mjs new`, from `~/.claude/buggie/templates/BRIEF.md`). The prompt points to it and adds what is this agent's own. Together they hold:
 

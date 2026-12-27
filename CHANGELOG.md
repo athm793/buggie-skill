@@ -1,8 +1,8 @@
 # Buggie changelog
 
 - **4.3.0** — **Never more than three subagents at once** (Act 1, hard rule 32). It counts specialists, skeptics, twin hunters, critics, fixers and reviewers together, in every mode; the rest queue. The old instruction was to launch the whole crew in one message.
-  - **A check every five minutes for dead ones**: stop and resume once, then replace, clean up what they left running, fill the free place, and delete the check at the end.
-  - **`collect.mjs --status`** says who is working, finished or silent.
+  - **A check every three minutes for dead ones** (silent for 5 minutes): stop and resume once, then replace, clean up what they left running, fill the free place, and delete the check at the end. It reports each time, with usage.
+  - **`collect.mjs --status`** says who is working, finished or silent, then what the session is running (`usage.mjs`): CPU, GPU and RAM per process and for the machine.
   - **`collect.mjs` reads `SubagentHandback`**, the call newer Claude Code versions deliver an agent's answer through. Without it a finished agent looked unfinished.
   - **`ultra.mjs`** runs its agents through a pool of three.
 

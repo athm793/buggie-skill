@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mask } from '../../scripts/usage.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), S = join(HERE, '..', '..', 'scripts'), made = [];
 after(() => { for (const d of made) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
@@ -247,4 +248,9 @@ test('ultra: never more than three agents at once', async () => {
   const parallel = (fs) => Promise.all(fs.map((x) => x().catch(() => null))); const pipeline = (items, ...steps) => Promise.all(items.map(async (it) => { try { let v = it; for (const s of steps) v = await s(v, it); return v; } catch { return null; } }));
   const roster = [...Array(8)].map((_, i) => ({ agent: 'a', brief: 'b', files: 'c', label: i === 2 ? 'fails' : `u${i}` })); const AsyncFunction = (async () => {}).constructor;
   const out = await new AsyncFunction('args', 'agent', 'parallel', 'pipeline', 'log', 'phase', 'budget', src)({ roster }, agent, parallel, pipeline, () => {}, () => {}, {}); assert.equal(peak, 3); assert.ok(calls > 40); assert.equal(out.findings.length, 14); assert.equal(out.converged, true);
+});
+
+test('usage: totals and running commands are reported, and secrets on a command line are masked', async () => {
+  const c = spawn(process.execPath, ['-e', 'const e=Date.now()+15000;while(Date.now()<e);', '--', 'buggie-usage-test', '--token=FAKE123']); try { await new Promise((r) => setTimeout(r, 300)); const u = run('usage.mjs'); assert.equal(u.code, 0); assert.match(u.out, /Whole machine: CPU \d+% \| GPU .* \| RAM [\d.]+ of [\d.]+ GB/); assert.doesNotMatch(u.out, /FAKE123/); } finally { c.kill(); }
+  assert.equal(mask('x --token=FAKE1 --password FAKE2 https://me:pw@host/'), 'x --token=*** --password *** https://***@host/');
 });
