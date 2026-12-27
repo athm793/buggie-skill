@@ -1,5 +1,44 @@
 ---
 description: Reviews an app one feature at a time with a small crew of specialist agents (security, backend, data, frontend, UX, usability, product design, a11y, perf, docs, PM). Maps every feature with all its screens, tabs and dialogs, opens each one, has skeptics try to refute every finding, shows you that feature with pictures, and only then moves on. Safe by default (reports, never edits, unless you agree changes or pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, check whether work is spread evenly across workers, queues and CPU cores, check whether vendor API rate and concurrency limits are respected, run a security review, get a health check, find UI/UX inconsistencies, check ease of use, usability or quality-of-life gaps, find overcomplicated, too long or too deeply nested screens, review product design against UX principles, check spacing/design consistency, review animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
+hooks:
+  PreToolUse:
+    - matcher: "Agent|Task|SendMessage|Workflow"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolUse:
+    - matcher: "Agent|Task|SendMessage|Workflow|TaskStop"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolUseFailure:
+    - matcher: "Agent|Task|SendMessage|Workflow"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  SubagentStart:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  SubagentStop:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolBatch:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  Stop:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
 ---
 
 # Buggie v4 — On-Demand Review Firm (one feature at a time, safe by default)
@@ -306,7 +345,9 @@ Then, in this order, before anyone is dispatched:
 - When one finishes, save its answer with `collect.mjs` and start the next in the queue in the same turn. Don't wait for all three.
 - If more than three are ever running, pause the extras with `TaskStop` and resume them later with `SendMessage`. Their work is kept.
 
-**A looping check looks for dead ones.** Start it in the same turn as the first agents: `CronCreate`, every 3 minutes (`*/3 * * * *`), or `/loop 3m` where there is no `CronCreate`. If the person's own setup already runs such a check in this session (a hook that sends one), use that and don't start a second. If neither tool exists, run the same check yourself each time an agent reports, and say so in the config block. Each time it fires:
+**Buggie brings its own hook for this** (`scripts/crew-hook.mjs`, declared at the top of this file). It is on from the moment `/buggie` is invoked, whatever hooks the person already has: it refuses a fourth subagent, asks for the check below if none is running, and gives the same report during long turns. When it refuses one, queue it; never get round it. It is **off** if this file was only read instead of invoked, after `/clear` or `/resume` (invoke `/buggie` again), or when an administrator or `disableAllHooks` blocks hooks. Then hold the limit and start the check yourself, and say so in the config block.
+
+**A looping check looks for dead ones.** Start it in the same turn as the first agents: `CronCreate`, every 3 minutes (`*/3 * * * *`), or `/loop 3m` where there is no `CronCreate`. Begin its prompt with `[crew-check]`, which is how the hook knows it is running. If the person's own setup already sends such a check in this session, one is enough. If neither tool exists, run the same check yourself each time an agent reports, and say so in the config block. Each time it fires:
 
 1. `node ~/.claude/buggie/scripts/collect.mjs "<run>" --status` prints who has finished, who is working, and who has written nothing for 5 minutes, then what the session is running with CPU, GPU and RAM, the heaviest other programs, and the totals for the machine. It reads transcripts, so it can't see that you paused someone: keep the queue and the paused ones in `RESUME.md`.
 2. **Silent isn't always dead.** Look for a long command of its own still running (a build, a load test). If there is one, leave it.
@@ -1265,7 +1306,7 @@ Non-interactive: no prompts, no fixes, no mutation outside a local scratch copy 
 29. **A feature is never "done" with an unopened row**, and a mockup never shown while `feature-map.mjs mock` or `screen-check.mjs --mock` fails.
 30. **No fix round ends without a clean `fix-gate.mjs check`.** The re-check of one round found about 40 new mistakes in the fixes, one worse than what it fixed.
 31. **No run starts on old rules.** `rules-watch.mjs check` runs first, every time, and what it finds is worked into buggie before the review (Phase 0.0).
-32. **Never more than three subagents at once**, of any kind, in any mode, with a looping check that stops, resumes or replaces dead ones and cleans up after them (Act 1).
+32. **Never more than three subagents at once**, of any kind, in any mode, with a looping check that stops, resumes or replaces dead ones and cleans up after them (Act 1). `crew-hook.mjs` enforces it; never get round a refusal.
 
 ---
 

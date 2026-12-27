@@ -41,6 +41,8 @@ Requires Node 18+ (ESM); `browser.mjs` and `screen-check.mjs` need Node 22+ and 
 
 **collect.mjs** — saves each agent's answer from its transcript, since most specialists can't write files. `--status` says who is working, finished or silent for 5 minutes (`--silent N` to change it), prints `usage.mjs`, and exits 1 when more than three are working or one is silent.
 
+**crew-hook.mjs** — the hook in the front matter of `buggie.md`: refuses a fourth subagent, asks for the 3-minute check when none is running, and reports during long turns. `status <session>` prints who is working with the usage; `free <session> <agentId>` gives back a place. If the hook itself fails, calls go through.
+
 **usage.mjs** — what the session is running right now with CPU, GPU and RAM, the heaviest other programs, and the machine's totals. Keys and passwords in command lines are masked. On Windows it prints the totals only.
 
 **fix-gate.mjs** — `handoffs` checks that each half-fix one fixer left to another is in the code; `split` writes one diff per unit; `check` passes only when every handover is applied and every unit's current diff was reviewed clean by someone other than its fixer.
