@@ -2,11 +2,12 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, cpSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync, cpSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mask } from '../../scripts/usage.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), S = join(HERE, '..', '..', 'scripts'), made = [];
 after(() => { for (const d of made) rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
@@ -230,4 +231,75 @@ test('rules-watch: quiet when nothing changed, shows new rules, records them, su
   assert.equal(watch('done', 'a/b', two).code, 0); assert.equal(watch('check').code, 0);
   list('e'.repeat(40)); const all = watch('check'); assert.equal(all.code, 3); assert.match(all.out, /rewritten[\s\S]*\+- Rule one/);
   list(one, join(d, 'gone')); assert.equal(watch('check').code, 2);
+});
+
+test('collect: a hand-back is an answer, and --status tells finished, working, resumed and silent apart', () => {
+  const line = (type, ...content) => JSON.stringify({ type, message: { content } }); const back = line('assistant', { type: 'tool_use', name: 'SubagentHandback', input: { message: '[{"id":"S1-01","severity":"HIGH","claim":"x"},{"type":"COVERAGE"}]' } }) + '\n' + line('user', { type: 'tool_result', content: 'delivered' });
+  const busy = line('assistant', { type: 'tool_use', name: 'Bash', input: {} }); const d = dir({ 'agent-a1.jsonl': back, 'agent-b2.jsonl': busy, 'agent-c3.jsonl': `${back}\n${line('user', { type: 'text', text: 'One more thing.' })}`, 'agent-d4.jsonl': busy }); const r = dir(); const old = new Date(Date.now() - 20 * 60000); utimesSync(join(d, 'agent-d4.jsonl'), old, old);
+  const c = run('collect.mjs', r, 'S1=a1', '--transcripts', d); assert.equal(c.code, 0); assert.match(c.out, /S1: 1 HIGH/);
+  run('collect.mjs', r, 'B=b2', 'C=c3', '--transcripts', d); run('collect.mjs', r, 'K1=d4', '--to', 'skeptic', '--transcripts', d);
+  const s = run('collect.mjs', r, '--status', '--transcripts', d); assert.equal(s.code, 1); assert.match(s.out, /S1: finished/); assert.match(s.out, /B: working/); assert.match(s.out, /C: working/); assert.match(s.out, /skeptic\/K1: SILENT for 20 min/); assert.match(s.out, /2 working, 1 silent/);
+  assert.equal(run('collect.mjs', r, '--status', '--silent', '30', '--transcripts', d).code, 0);
+});
+
+test('ultra: never more than three agents at once', async () => {
+  const src = readFileSync(join(S, '..', 'workflows', 'ultra.mjs'), 'utf8').replace('export const meta', 'const meta'); let now = 0, peak = 0, calls = 0; const f = (i) => ({ type: 'BUG', severity: 'HIGH', confidence: 'PROBABLE', category: 'x', file: 'a.ts', anchor: `f${i}`, claim: `c${i}`, evidence: 'e' });
+  const agent = async (_p, o) => { calls++; peak = Math.max(peak, ++now); await new Promise((r) => setTimeout(r, 2)); now--; if (o.label === 'fails') throw new Error('agent died'); if (o.phase === 'Verify') return { verdict: 'UPHELD', reason: 'r', evidence: 'e' }; if (o.label === 'twins:signatures') return { signatures: [] }; if (o.phase === 'Completeness') return { gaps: [], dry: true }; return { findings: [f(1), f(2)], coverage: { covered: [], skipped: [], depth: [] } }; };
+  const parallel = (fs) => Promise.all(fs.map((x) => x().catch(() => null))); const pipeline = (items, ...steps) => Promise.all(items.map(async (it) => { try { let v = it; for (const s of steps) v = await s(v, it); return v; } catch { return null; } }));
+  const roster = [...Array(8)].map((_, i) => ({ agent: 'a', brief: 'b', files: 'c', label: i === 2 ? 'fails' : `u${i}` })); const AsyncFunction = (async () => {}).constructor;
+  const out = await new AsyncFunction('args', 'agent', 'parallel', 'pipeline', 'log', 'phase', 'budget', src)({ roster }, agent, parallel, pipeline, () => {}, () => {}, {}); assert.equal(peak, 3); assert.ok(calls > 40); assert.equal(out.findings.length, 14); assert.equal(out.converged, true);
+});
+
+test('usage: totals and running commands are reported, and secrets on a command line are masked', async () => {
+  const c = spawn(process.execPath, ['-e', 'const e=Date.now()+15000;while(Date.now()<e);', '--', 'buggie-usage-test', '--token=FAKE123']); try { await new Promise((r) => setTimeout(r, 300)); const u = run('usage.mjs'); assert.equal(u.code, 0); assert.match(u.out, /Whole machine: CPU \d+% \| GPU .* \| RAM [\d.]+ of [\d.]+ GB/); assert.doesNotMatch(u.out, /FAKE123/); } finally { c.kill(); }
+  assert.equal(mask('x --token=FAKE1 --password FAKE2 https://me:pw@host/'), 'x --token=*** --password *** https://***@host/');
+});
+
+const crew = (env, input, ...args) => new Promise((res) => { const c = spawn(process.execPath, [join(S, 'crew-hook.mjs'), ...args], { env: { ...process.env, ...env } }); let out = '', err = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (err += d)); c.on('close', (code) => res({ code, out, err, json: () => JSON.parse(out) })); c.stdin.end(input ? JSON.stringify({ session_id: 's1', ...input }) : ''); });
+const crewSetup = () => { const d = dir({ 't/s1/subagents/agent-old1.jsonl': '{}\n', 'home/.claude/settings.json': '{}' }); const env = { BUGGIE_CREW_DIR: join(d, 'crew'), HOME: join(d, 'home'), USERPROFILE: join(d, 'home') }; const tp = join(d, 't', 's1.jsonl');
+  return { d, env, h: (hook_event_name, x = {}) => crew(env, { hook_event_name, transcript_path: tp, cwd: d, ...x }), pre: (n, tool_name = 'Agent', tool_input = { description: `job ${n}` }) => crew(env, { hook_event_name: 'PreToolUse', transcript_path: tp, tool_name, tool_use_id: `u${n}`, tool_input }) }; };
+const denied = (r) => (r.out ? r.json().hookSpecificOutput?.permissionDecision === 'deny' : false);
+
+test('crew-hook: six launches in one message give exactly three; a finished, failed or stopped one gives its place back', async () => {
+  const { h, pre, env } = crewSetup(); assert.equal((await Promise.all([1, 2, 3, 4, 5, 6].map((n) => pre(n)))).filter(denied).length, 3);
+  for (const id of ['a1', 'a2', 'a3']) await h('SubagentStart', { agent_id: id, agent_type: 'Explore' });
+  const no = await pre(7); assert.ok(denied(no), 'start takes over the place of the launch, not a second one'); assert.match(no.out, /a1 \| Explore/);
+  await h('SubagentStop', { agent_id: 'a1' }); assert.ok(!denied(await pre(8))); assert.ok(denied(await pre(9)));
+  await h('PostToolUseFailure', { tool_name: 'Agent', tool_use_id: 'u8' }); await h('PostToolUse', { tool_name: 'TaskStop', tool_use_id: 'x', tool_input: { task_id: 'a2' } }); assert.ok(!denied(await pre(10))); assert.ok(!denied(await pre(11))); assert.ok(denied(await pre(12)));
+  assert.match((await crew(env, null, 'free', 's1', 'a3')).out, /^freed a3/); assert.ok(!denied(await pre(13)));
+});
+
+test('crew-hook: resuming a stopped subagent counts, a message to a working one or to another session does not; a workflow runs alone', async () => {
+  const { h, pre } = crewSetup(); for (const id of ['a1', 'a2', 'a3']) await h('SubagentStart', { agent_id: id, agent_type: 'x' });
+  assert.ok(denied(await pre(1, 'SendMessage', { to: 'old1' }))); assert.ok(!denied(await pre(2, 'SendMessage', { to: 'a1' }))); assert.ok(!denied(await pre(3, 'SendMessage', { to: 'other session' })));
+  await h('Stop', { background_tasks: [{ id: 'a1', type: 'subagent' }], session_crons: [] }); assert.ok(denied(await pre(4, 'Workflow', {})), 'not beside a subagent'); await h('SubagentStop', { agent_id: 'a1' }); assert.ok(!denied(await pre(5, 'Workflow', {})));
+});
+
+test('crew-hook: asks for the check only while subagents work without one, and never in a loop', async () => {
+  const { h } = crewSetup(); const bg = [{ id: 'a1', type: 'subagent', agent_type: 'x' }, { id: 'sh', type: 'shell' }]; const stop = (x) => h('Stop', { background_tasks: bg, session_crons: [], ...x });
+  const r = await stop(); assert.equal(r.json().decision, 'block'); assert.match(r.json().reason, /\*\/3 \* \* \* \*/); assert.match(r.json().reason, /\[crew-check\] Run: node ".*crew-hook\.mjs" status s1/);
+  assert.equal((await stop({ stop_hook_active: true })).out, ''); assert.ok((await stop()).out); assert.equal((await stop()).out, '', 'gives up after two');
+  for (const prompt of ['[crew-check] x', '[task-cleanup] Run: node task-cap.mjs']) assert.equal((await stop({ session_crons: [{ prompt }] })).out, '');
+  assert.equal((await h('Stop', { background_tasks: [{ id: 'sh', type: 'shell' }], session_crons: [] })).out, '', 'a server alone is not a crew');
+});
+
+test('crew-hook: reports with usage during a long turn, stays quiet beside a hook that already does, and never blocks when it breaks', async () => {
+  const { d, env, h } = crewSetup(); await h('SubagentStart', { agent_id: 'a1', agent_type: 'Explore' }); assert.equal((await h('PostToolBatch')).out, '', 'not before three minutes');
+  const f = join(d, 'crew', 's1.json'); const age = () => { const s = JSON.parse(readFileSync(f, 'utf8')); s.reported = Date.now() - 4 * 60000; s.slots.a1.at = Date.now() - 9 * 60000; writeFileSync(f, JSON.stringify(s)); }; age();
+  assert.equal((await h('PostToolBatch', { agent_id: 'a1' })).out, '', 'not inside a subagent'); const t = (await h('PostToolBatch')).json().hookSpecificOutput.additionalContext; assert.match(t, /1 of 3 subagents working/); assert.match(t, /quiet 9 min \| SILENT/); assert.match(t, /Whole machine: CPU/); assert.equal((await h('PostToolBatch')).out, '', 'once per three minutes');
+  age(); writeFileSync(join(d, 'home/.claude/settings.json'), '{"hooks":{"PreToolUse":[{"hooks":[{"command":"node task-cap.mjs"}]}]}}'); assert.equal((await h('PostToolBatch')).out, '');
+  assert.match((await crew(env, null, 'status', 's1')).out, /a1 \| Explore/); const c = spawn(process.execPath, [join(S, 'crew-hook.mjs')]); c.stdin.end('not json'); assert.equal(await new Promise((r) => c.on('close', r)), 0);
+});
+
+test('buggie.md: declares the crew hook for every event it needs, and it parses', () => {
+  const s = readFileSync([join(S, '..', 'buggie.md'), join(S, '..', '..', 'commands', 'buggie.md')].find(existsSync), 'utf8').replace(/\r\n/g, '\n'); const fm = s.slice(4, s.indexOf('\n---\n', 4)); for (const e of ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'SubagentStart', 'SubagentStop', 'PostToolBatch', 'Stop']) assert.match(fm, new RegExp(`\\n  ${e}:\\n    - (matcher: "[^"]+"\\n      )?hooks:\\n        - type: command\\n          command: 'node "\\$HOME/\\.claude/buggie/scripts/crew-hook\\.mjs"'`), e);
+});
+
+test('crew-hook: the place passes from launch to agent in either order, and a subagent that ended without SubagentStop frees it', async () => {
+  const { d, h, pre } = crewSetup(); for (const n of [1, 2, 3]) { await pre(n); await h('PostToolUse', { tool_name: 'Agent', tool_use_id: `u${n}`, tool_response: { status: 'async_launched', agentId: `b${n}` } }); } const no = await pre(4); assert.ok(denied(no), 'between PostToolUse and SubagentStart'); assert.match(no.out, /b1 \| .* \| job 1/);
+  for (const n of [1, 2, 3]) await h('SubagentStart', { agent_id: `b${n}`, agent_type: 'x' }); assert.ok(denied(await pre(5)));
+  const say = (id, ...ls) => writeFileSync(join(d, `t/s1/subagents/agent-${id}.jsonl`), ls.map((l) => JSON.stringify(l)).join('\n') + '\n'); const u = { type: 'user', message: { content: 'do it' } }, a = { type: 'assistant', message: { stop_reason: 'end_turn', content: [{ type: 'text', text: 'done' }] } };
+  const call = (name) => ({ type: 'assistant', message: { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't9', name, input: {} }] } }), res = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 't9', content: 'ok' }] } };
+  await new Promise((r) => setTimeout(r, 30)); say('b1', u, a, u); say('b2', u, call('Bash'), res); say('b3', u, call('Bash')); assert.ok(denied(await pre(6)), 'resumed, or in the middle of work');
+  say('b1', u, a); say('b2', u, call('SubagentHandback'), res); assert.ok(!denied(await pre(7))); assert.ok(!denied(await pre(8))); assert.ok(denied(await pre(9)));
 });

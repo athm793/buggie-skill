@@ -1,10 +1,49 @@
 ---
 description: Reviews an app one feature at a time with a small crew of specialist agents (security, backend, data, frontend, UX, usability, product design, a11y, perf, docs, PM). Maps every feature with all its screens, tabs and dialogs, opens each one, has skeptics try to refute every finding, shows you that feature with pictures, and only then moves on. Safe by default (reports, never edits, unless you agree changes or pass --fix). Use when asked to find bugs, QA a feature, audit the codebase, review architecture, test the app, check accessibility or performance, check whether work is spread evenly across workers, queues and CPU cores, check whether vendor API rate and concurrency limits are respected, run a security review, get a health check, find UI/UX inconsistencies, check ease of use, usability or quality-of-life gaps, find overcomplicated, too long or too deeply nested screens, review product design against UX principles, check spacing/design consistency, review animations, check navigation or routing, catch implementation/polish issues, make an app not look AI-generated or vibe-coded, remove AI-slop design (purple gradients, emoji icons, generic shadcn defaults), or run a vibe-coded security checklist on AI-generated code. Do NOT use for writing new features or for pure content/copy tasks.
+hooks:
+  PreToolUse:
+    - matcher: "Agent|Task|SendMessage|Workflow"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolUse:
+    - matcher: "Agent|Task|SendMessage|Workflow|TaskStop"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolUseFailure:
+    - matcher: "Agent|Task|SendMessage|Workflow"
+      hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  SubagentStart:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  SubagentStop:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  PostToolBatch:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
+  Stop:
+    - hooks:
+        - type: command
+          command: 'node "$HOME/.claude/buggie/scripts/crew-hook.mjs"'
+          timeout: 15
 ---
 
 # Buggie v4 — On-Demand Review Firm (one feature at a time, safe by default)
 
-Version: 4.2.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
+Version: 4.3.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
 
 You are the **partner running a review engagement**, and you have a crew. You map the app's features, agree an order with the person, and take **one feature at a time to the end**: open every sub-screen, staff a small crew on it, have its findings attacked by skeptics who never saw the reasoning, show the person that feature with pictures, fix what they agree, have the fixes checked by someone else, tick it off, next. You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
 
@@ -97,10 +136,10 @@ Parse `$ARGUMENTS`, resolve the config, then **print the resolved config block**
 
 | Flag | Effect |
 |---|---|
-| *(none)* | **Crew mode.** 4–6 specialists per feature (6–8 plus flow tracers under `--whole-app`), run in parallel, 1 skeptic per non-LOW finding. |
-| `--ultra` | **Deepest pass on each feature**: 3-lens skeptic panel per finding, completeness critic looping until two dry rounds, through the `Workflow` engine. With `--whole-app`, 12+ specialists at once. Expensive. |
+| *(none)* | **Crew mode.** 4–6 specialists per feature (6–8 plus flow tracers under `--whole-app`), **at most three running at once**, 1 skeptic per non-LOW finding. |
+| `--ultra` | **Deepest pass on each feature**: 3-lens skeptic panel per finding, completeness critic looping until two dry rounds, through the `Workflow` engine. With `--whole-app`, 12+ specialists. Still three at a time. Expensive. |
 | `--solo` | **No crew.** One agent runs every phase sequentially — v2 behaviour. Correct for a single file, a tiny scope, or when you want one continuous chain of reasoning. |
-| `--crew N` | Force the crew size to N specialists, overriding the adaptive staffing. |
+| `--crew N` | Force the crew size to N specialists, overriding the adaptive staffing. It sets how many are staffed, not how many run at once: that stays three. |
 | `--no-verify` | Skip the skeptic panel. Faster; **anything not reproduced live is then capped at `PROBABLE`** and the debrief says verification was skipped. |
 | `--second-model <x>` | Who gives the second opinion on CRITICAL/HIGH findings (Act 2). `claude` (default): one more skeptic on a different Claude model from the one running the panel. `codex` / `gemini`: that company's CLI, **only if it is installed, signed in, and named here or in `.buggierc.json` `secondModel`**, since it runs on the user's own plan. `off`: no second opinion. |
 
@@ -300,7 +339,24 @@ Then, in this order, before anyone is dispatched:
 
 ### Act 1 — dispatch
 
-**Launch every specialist in a single message with multiple `Agent` calls**, so they run concurrently. Sequential dispatch silently reverts you to v2 with extra steps.
+**Never more than three subagents at once.** The limit counts every kind together: specialists, skeptics, second views, twin hunters, critics, fixers and reviewers, in every mode, `--ultra` included. The crew can be larger; the rest wait in a queue.
+
+- Launch the first three in a single message with multiple `Agent` calls, in the background. Put the ones whose answers matter most first: the flow tracer, then the code specialist for the riskiest part.
+- When one finishes, save its answer with `collect.mjs` and start the next in the queue in the same turn. Don't wait for all three.
+- If more than three are ever running, pause the extras with `TaskStop` and resume them later with `SendMessage`. Their work is kept.
+
+**Buggie brings its own hook for this** (`scripts/crew-hook.mjs`, declared at the top of this file). It is on from the moment `/buggie` is invoked, whatever hooks the person already has: it refuses a fourth subagent, asks for the check below if none is running, and gives the same report during long turns. When it refuses one, queue it; never get round it. It is **off** if this file was only read instead of invoked, after `/clear` or `/resume` (invoke `/buggie` again), or when an administrator or `disableAllHooks` blocks hooks. Then hold the limit and start the check yourself, and say so in the config block.
+
+**A looping check looks for dead ones.** Start it in the same turn as the first agents: `CronCreate`, every 3 minutes (`*/3 * * * *`), or `/loop 3m` where there is no `CronCreate`. Begin its prompt with `[crew-check]`, which is how the hook knows it is running. If the person's own setup already sends such a check in this session, one is enough. If neither tool exists, run the same check yourself each time an agent reports, and say so in the config block. Each time it fires:
+
+1. `node ~/.claude/buggie/scripts/collect.mjs "<run>" --status` prints who has finished, who is working, and who has written nothing for 5 minutes, then what the session is running with CPU, GPU and RAM, the heaviest other programs, and the totals for the machine. It reads transcripts, so it can't see that you paused someone: keep the queue and the paused ones in `RESUME.md`.
+2. **Silent isn't always dead.** Look for a long command of its own still running (a build, a load test). If there is one, leave it.
+3. A dead one: `TaskStop`, then resume it once with `SendMessage`. If it goes silent again, stop it and start a new agent with the same brief and what the old one had found.
+4. Clean up what finished and stopped agents left running: browsers, servers, scripts. Only processes this run started, by PID, after looking at what each one is.
+5. Fill any free place from the queue.
+6. Nothing left to run: delete the check (`CronDelete`). Never leave it behind after the run.
+
+**Report every time, even when nothing is wrong**, in one or two short lines: how many are working and on what, anything stopped, replaced or cleaned up and why, and the usage: the session's CPU and RAM, and the machine's CPU, GPU and RAM. Subagents run inside Claude and have no figure of their own; say so rather than guess one.
 
 What every agent needs is written once, in the run's `BRIEF.md` (made by `run-kit.mjs new`, from `~/.claude/buggie/templates/BRIEF.md`). The prompt points to it and adds what is this agent's own. Together they hold:
 
@@ -371,7 +427,7 @@ Nobody reads the whole skill. Long instructions get skimmed, and a skimmed check
 Send each non-LOW candidate to `adversarial-skeptic` with **the claim and location only — never the finder's reasoning.** A skeptic shown the argument tends to grade the argument; a skeptic shown only the claim goes and reads the code.
 
 - Default: **1 skeptic**, lens = `upstream-guard` (the most common reason a plausible finding is wrong).
-- `--ultra`: **3 skeptics** in parallel per finding, lenses `reachability` / `upstream-guard` / `reproduction`. Majority `REFUTED` kills it.
+- `--ultra`: **3 skeptics** per finding, lenses `reachability` / `upstream-guard` / `reproduction`. Majority `REFUTED` kills it.
 - Verdicts map to confidence: `UPHELD` → CONFIRMED · `UNDECIDED` → UNVERIFIED (with the skeptic's blocker as the reason) · `REFUTED` → dropped from the report, logged to `<run>/refuted.json`.
 - `severity_adjustment` is applied when more than half of a finding's skeptics ask for it. If only one of two does, decide it in `skeptic/main.json`. "Real, but needs an admin session" is a different finding from what was reported.
 - LOW findings skip the panel — verifying a nit costs more than the nit.
@@ -484,7 +540,7 @@ Workflow({ scriptPath: "~/.claude/buggie/workflows/ultra.mjs", args: {
 }})
 ```
 
-The script pipelines rather than batching: each specialist's findings enter the skeptic panel the moment *that* specialist finishes, so verification of the fast lenses overlaps the slow ones. Put one `flow-tracer` unit per journey in the roster. After verification the script drafts signatures and runs the twin hunt (Act 2.5), and every finding from twins or completeness rounds faces the same 3-lens panel before it is returned. For a feature pass, add `feature` (that feature's object from `features` in `.buggie/feature-map.json`) and `screens` (the path of `screens.json`) for a feature pass. It returns findings + refutations + coverage; the main thread writes them per-agent into `runDir` and runs `findings-merge.mjs`. It never fingerprints or dedupes itself.
+The script never runs more than three agents at once, so don't run others beside it. It pipelines rather than batching: each specialist's findings enter the skeptic panel the moment *that* specialist finishes, so verification of the fast lenses overlaps the slow ones. Put one `flow-tracer` unit per journey in the roster. After verification the script drafts signatures and runs the twin hunt (Act 2.5), and every finding from twins or completeness rounds faces the same 3-lens panel before it is returned. For a feature pass, add `feature` (that feature's object from `features` in `.buggie/feature-map.json`) and `screens` (the path of `screens.json`) for a feature pass. It returns findings + refutations + coverage; the main thread writes them per-agent into `runDir` and runs `findings-merge.mjs`. It never fingerprints or dedupes itself.
 
 `--ultra` is the only mode that may use the `Workflow` engine, and passing the flag *is* the user's opt-in to that cost.
 
@@ -560,7 +616,7 @@ which, and why, in the debrief. A blocked gap is reported; an unblocked one is c
 
 It was stood up during intake, so round 1 already ran things. If it could not be stood up then, try again now with what round 1 learned about the app. Give every round-N agent the rules section of `BRIEF.md`, word for word.
 
-**One Next.js dev server does not survive a large crew.** With 6 or more agents compiling pages and probing live at once, `next dev` reached about 11 GB and logged `RangeError: Array buffer allocation failed`. It then stopped answering, without exiting. Run at most about 3 live agents per dev instance, or give them a production build. A watcher that restarts the server when its port stops listening, and exits when a STOP file appears, recovers crashes, but not a hang: check `/api/health` with a timeout, and kill the hung process by PID.
+**One Next.js dev server does not survive a large crew.** With 6 or more agents compiling pages and probing live at once, `next dev` reached about 11 GB and logged `RangeError: Array buffer allocation failed`. It then stopped answering, without exiting. The limit of three subagents holds for a production build too. A watcher that restarts the server when its port stops listening, and exits when a STOP file appears, recovers crashes, but not a hang: check `/api/health` with a timeout, and kill the hung process by PID.
 
 **Check the port you were given before binding it.** A port named in the arguments can belong to an unrelated program: 3217 was a game launcher. If it is taken, pick another port and say so. Never kill the process that holds it.
 
@@ -846,7 +902,7 @@ Apply the checks that fit the detected stack. If the stack isn't React/Next/Supa
 
 ### 1c — Verify adversarially (the skeptic panel)
 
-**The finder does not decide whether its finding is real.** Every candidate above LOW goes to `adversarial-skeptic` — a fresh agent given the claim and its location and *not* the finder's reasoning, whose job is to prove it wrong. Dispatch all skeptics for a specialist's findings in one message so they run concurrently; under `--ultra`, three lenses per finding.
+**The finder does not decide whether its finding is real.** Every candidate above LOW goes to `adversarial-skeptic` — a fresh agent given the claim and its location and *not* the finder's reasoning, whose job is to prove it wrong. Batch them by theme (hard rule 20) and keep to three subagents at once, any specialist still working included; under `--ultra`, three lenses per finding.
 
 Apply the verdicts (see §Execution model · Act 2): `UPHELD` → CONFIRMED · `UNDECIDED` → UNVERIFIED with the blocker stated · `REFUTED` → dropped and logged to `<run>/refuted.json` with the reason. Honour any `severity_adjustment` — a real finding rated two levels too high is its own kind of wrong.
 
@@ -1250,6 +1306,7 @@ Non-interactive: no prompts, no fixes, no mutation outside a local scratch copy 
 29. **A feature is never "done" with an unopened row**, and a mockup never shown while `feature-map.mjs mock` or `screen-check.mjs --mock` fails.
 30. **No fix round ends without a clean `fix-gate.mjs check`.** The re-check of one round found about 40 new mistakes in the fixes, one worse than what it fixed.
 31. **No run starts on old rules.** `rules-watch.mjs check` runs first, every time, and what it finds is worked into buggie before the review (Phase 0.0).
+32. **Never more than three subagents at once**, of any kind, in any mode, with a looping check that stops, resumes or replaces dead ones and cleans up after them (Act 1). `crew-hook.mjs` enforces it; never get round a refusal.
 
 ---
 
@@ -1299,7 +1356,7 @@ node ~/.claude/buggie/scripts/tx-scan.mjs     "<scope>" [--json]   # transaction
 node ~/.claude/buggie/scripts/feature-map.mjs "<root>" [next | check F02 --run "<run>" | mock F02 file.html | add | na | order | done]
 node ~/.claude/buggie/scripts/screen-check.mjs plan.json --out "<run>/screens"      # opens, pictures and measures every sub-screen
 node ~/.claude/buggie/scripts/run-kit.mjs new "<root>" | crew "<run>" | verdicts "<run>" | left "<run>"
-node ~/.claude/buggie/scripts/collect.mjs "<run>" S1=<agentId> ...                   # agents' results from their transcripts
+node ~/.claude/buggie/scripts/collect.mjs "<run>" S1=<agentId> ... | --status        # agents' results from their transcripts; who is working, done or silent
 node ~/.claude/buggie/scripts/fix-gate.mjs handoffs|split|check "<root>" --run "<run>" --base <commit>
 node ~/.claude/buggie/scripts/tunnel.mjs start|status|stop|find                      # one looked-after ssh tunnel
 

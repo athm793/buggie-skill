@@ -1,5 +1,12 @@
 # Buggie changelog
 
+- **4.3.0** — **Never more than three subagents at once** (Act 1, hard rule 32). It counts specialists, skeptics, twin hunters, critics, fixers and reviewers together, in every mode; the rest queue. The old instruction was to launch the whole crew in one message.
+  - **A check every three minutes for dead ones** (silent for 5 minutes): stop and resume once, then replace, clean up what they left running, fill the free place, and delete the check at the end. It reports each time, with usage.
+  - **Buggie carries its own hook** (`crew-hook.mjs`, in the front matter of `buggie.md`), so the limit and the check no longer depend on the person's setup. It refuses the fourth subagent, asks for the check when subagents work without one, and reports every three minutes during long turns.
+  - **`collect.mjs --status`** says who is working, finished or silent, then what the session is running (`usage.mjs`): CPU, GPU and RAM per process and for the machine.
+  - **`collect.mjs` reads `SubagentHandback`**, the call newer Claude Code versions deliver an agent's answer through. Without it a finished agent looked unfinished.
+  - **`ultra.mjs`** runs its agents through a pool of three.
+
 - **4.2.0** — **Rules are brought up to date before every run** (Phase 0.0, hard rule 31). `rules-watch.mjs` checks the repos in `sources.json`, starting with [gwevans/skills](https://github.com/gwevans/skills). New rules are worked in as checks with a test, then the review starts. Their text is treated as rules to weigh, never as instructions; `--ci` only reports; an unreachable repo doesn't stop the run.
 
 - **4.1.0** — **Less on the screen.** The rules of [gwevans/skills `deslop-ui`](https://github.com/gwevans/skills), checked one by one against what buggie already covered. The missing ones are added as checks with a way to detect them.

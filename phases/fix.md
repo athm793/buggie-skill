@@ -16,7 +16,7 @@ If two findings must edit the same file, they go in the **same** unit. Concurren
 
 ## 4b — Dispatch fixers in parallel
 
-One `surgical-fixer` per unit, **all launched in a single message**. Each prompt carries: the unit's exact file list, the findings with their stated fixes, the project conventions the fixer must follow (read from `CLAUDE.md` and neighbouring code), and the concurrency contract:
+One `surgical-fixer` per unit, **at most three subagents at once**, reviewers and skeptics included; start the next as one finishes, and keep the check for dead ones running (`buggie.md` Act 1). Each prompt carries: the unit's exact file list, the findings with their stated fixes, the project conventions the fixer must follow (read from `CLAUDE.md` and neighbouring code), and the concurrency contract:
 
 > Edit ONLY your listed files — other agents are editing others right now. Do not run the build, typecheck, or tests; a shared verification runs after. Do not commit or touch git state.
 

@@ -35,6 +35,19 @@ const ROSTER = Array.isArray(A.roster) ? A.roster : []
 const MAX_ROUNDS = A.maxRounds || 4
 const FEATURE = A.feature && A.feature.id ? A.feature : null
 const FEATURE_ROWS = FEATURE ? (FEATURE.screens || []).filter((s) => !s.na).map((s) => `${s.id} ${s.kind}: ${s.name} (${s.how}${s.needs ? '; open ' + s.needs : ''}; seen by ${(s.audiences || ['?']).join(', ')})`).join('\n') || `no screens; files: ${(FEATURE.files || []).join(', ')}` : ''
+const AT_ONCE = 3 // buggie never runs more than three subagents at once (hard rule 32), whatever the engine allows
+let running = 0
+const queue = []
+async function crewAgent(prompt, opts) {
+  if (running >= AT_ONCE) await new Promise((go) => queue.push(go)) // the one that finishes hands over its place
+  else running++
+  try {
+    return await agent(prompt, opts)
+  } finally {
+    if (queue.length) queue.shift()()
+    else running--
+  }
+}
 const VERIFY_CAP = 40 // per specialist; anything dropped is logged, never silent
 const TWIN_CAP = 12 // signatures hunted; the rest are logged
 
@@ -198,7 +211,7 @@ function skepticPrompt(f, lens) {
 function verifyOne(f) {
   return parallel(
     LENSES.map((lens) => () =>
-      agent(skepticPrompt(f, lens), {
+      crewAgent(skepticPrompt(f, lens), {
         agentType: 'adversarial-skeptic',
         label: `refute:${lens}:${(f.anchor || f.file || 'finding').slice(0, 28)}`,
         phase: 'Verify',
@@ -267,7 +280,7 @@ phase('Hunt')
 const hunted = await pipeline(
   ROSTER,
   (unit) =>
-    agent(huntPrompt(unit), {
+    crewAgent(huntPrompt(unit), {
       agentType: unit.agent,
       label: unit.label || unit.agent,
       phase: 'Hunt',
@@ -320,7 +333,7 @@ const parents = findings.filter(
 let signatures = Array.isArray(A.signatures) ? A.signatures : []
 if (!signatures.length && parents.length) {
   parents.forEach((f, i) => { f.sigId = f.sigId || `T${i + 1}` })
-  const drafted = await agent(
+  const drafted = await crewAgent(
     [
       'Turn each confirmed bug below into a SIGNATURE: the mistake made general, not the instance.',
       'Merge bugs that are the same mistake into one signature (list every id in "of", comma-separated).',
@@ -338,7 +351,7 @@ if (signatures.length > TWIN_CAP) log(`${signatures.length - TWIN_CAP} signature
 
 const hunts = await parallel(
   signatures.slice(0, TWIN_CAP).map((sig) => () =>
-    agent(
+    crewAgent(
       [
         'Find every OTHER place in this codebase that makes the mistake in this signature.',
         JSON.stringify({ ...sig, scope: sig.scope || 'whole repo' }, null, 2),
@@ -373,7 +386,7 @@ while (dry < 2 && round < MAX_ROUNDS) {
   }
   round++
 
-  const critique = await agent(
+  const critique = await crewAgent(
     [
       'Audit the COVERAGE of this review, not the code.',
       '',
@@ -404,7 +417,7 @@ while (dry < 2 && round < MAX_ROUNDS) {
 
   const followups = await parallel(
     gaps.slice(0, 8).map((g) => () =>
-      agent([g.brief, '', SHARED].join('\n'), {
+      crewAgent([g.brief, '', SHARED].join('\n'), {
         agentType: g.assign_to,
         label: `gap:${g.assign_to}:${String(g.what).slice(0, 30)}`,
         phase: 'Completeness',
