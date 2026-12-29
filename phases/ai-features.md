@@ -27,7 +27,7 @@ The "inputs" and "output goes to" columns drive everything below. Mark every inp
 
 **J2. Tools.** For agentic calls: list every tool and what it can change. Tools that write, send, delete, spend, or reach the network, combined with untrusted input, are HIGH by default. Mitigations to look for: a read-only toolset for untrusted content; per-tool allow-lists scoped to the current record; human confirmation before sends, deletes and spends; a cap on steps; tool arguments validated server-side as if a hostile user typed them (they effectively did).
 
-**J3. Output as code.** Model output rendered as HTML or markdown without sanitising (XSS; markdown image links that leak data to an attacker's URL when rendered), executed as code, run as SQL, used as a file path, or used as a URL to fetch (SSRF). Each one is the corresponding Appendix B class with a new source of input.
+**J3. Output as code.** Model output rendered as HTML or markdown without sanitising (XSS; markdown image links that leak data to an attacker's URL when rendered), executed as code, run as SQL, used as a file path, or used as a URL to fetch (SSRF). Each one is the corresponding Appendix B class with a new source of input. A chatbot that runs the code it writes is a code runner open to every visitor: do Phase 1.10 X.
 
 **J4. Cross-tenant and secret leakage.** Does any prompt include another user's or tenant's data, system secrets, API keys, internal URLs, or the full system prompt where a user can extract it? A "chat with your data" feature whose retrieval isn't tenant-scoped (Phase 1.7 T4) leaks through the model.
 
@@ -53,7 +53,7 @@ The "inputs" and "output goes to" columns drive everything below. Mark every inp
 
 **K1. Every call has a ceiling.** `max_tokens` set on every call; input size capped (long documents chunked or truncated deliberately, with the user told); agent loops capped in steps and in total tokens.
 
-**K2. Per-user and per-tenant quotas**, enforced server-side, on every AI endpoint. Without them, one user (or one script hitting the endpoint) runs up the whole bill. Cross-reference Phase 1.6 A10 and Phase 1.8 C2.
+**K2. Per-user and per-tenant quotas**, enforced server-side, on every AI endpoint. Without them, one user (or one script hitting the endpoint) runs up the whole bill. A quota per account is not enough where accounts are free: look for one ceiling over all free use (Phase 1.10 N3). Cross-reference Phase 1.6 A10 and Phase 1.8 C2.
 
 **K3. Repeat work.** Identical requests recomputed every time (no cache), regenerating content that hasn't changed, re-running a whole batch after one item failed (Phase 1.6 B8), and long shared prompt prefixes sent without the provider's prompt caching.
 

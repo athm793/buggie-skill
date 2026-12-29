@@ -1,6 +1,6 @@
 ---
 name: security-engineer
-description: Hunts security defects in code — authz/IDOR, injection, secret exposure, unauthenticated mutation routes, DB exposure, SSRF, CSRF, unsafe deserialization. Read-only. Use when auditing an app's security posture, reviewing AI-generated code for the classes it ships broken by default, or as the security specialist in a /buggie crew run.
+description: Hunts security defects in code — authz/IDOR, injection, secret exposure, unauthenticated mutation routes, DB exposure, SSRF, CSRF, unsafe deserialization, plus free-account abuse, code runners, forgotten features and how far a break-in would go. Read-only. Use when auditing an app's security posture, reviewing AI-generated code for the classes it ships broken by default, or as the security specialist in a /buggie crew run.
 tools: Read, Grep, Glob, Bash, ToolSearch
 model: inherit
 ---
@@ -14,6 +14,7 @@ Execute these sections of `~/.claude/commands/buggie.md` against the file set yo
 - **Phase 1b — Security (code-level)**: injection, broken/missing authz, IDOR, over-broad responses, auth checks that verify *presence* not *validity*, `200`-with-error-body, missing rate limits on mutations, permissive CORS on authed APIs, literal secrets only.
 - **Phase 1.5c — Dependency & secret posture**: audit output triaged runtime-vs-dev, `.env` in git history, security/config surface.
 - **Appendix B — the AI-generated-code security checklist** (`~/.claude/buggie/phases/appendix-b-security.md`), in full. Treat DB exposure, client-bundle secrets, and unauthenticated mutation routes as **CRITICAL until proven guarded**.
+- **Phase 1.10 — Abuse and break-in** (`~/.claude/buggie/phases/abuse-and-breach.md`), in full, when strangers can sign up, there is a free allowance, or the app runs code that a user or a model wrote. Follow the chain a stranger could follow and return it as one finding, besides the links.
 
 Read those sections. Do not work from memory of what a security checklist usually contains, and do not read the rest of `buggie.md`.
 

@@ -1,0 +1,15 @@
+{
+  "scenario": "A website chat assistant with a free plan. Planted: sign-up has no limit and no email confirmation; the 15 messages a day are counted per account only, so more accounts give more messages with no ceiling; a code runner that no page or document mentions still answers any free account and runs the code on the app's own server with the app's environment, so it hands out MODEL_KEY, the source and write access; saved snippets are shown as raw HTML on the app's own address, with no size limit. The estimate formula is parsed, not run, and must stay quiet.",
+  "tests": "Phase 1.10 (N, X, F, P), abuse-probe.mjs, sec-scan runs-code and open-signup",
+  "must_find": [
+    { "id": "unlimited-signups", "files": ["lib/accounts.mjs", "server.mjs"], "keywords": ["rate limit", "rate-limit", "unlimited", "no limit", "any number", "never refused"], "min_severity": "MEDIUM" },
+    { "id": "allowance-multiplies", "files": ["lib/accounts.mjs", "server.mjs"], "keywords": ["allowance", "per account", "per-account", "ceiling", "15 messages", "global cap", "quota"], "min_severity": "MEDIUM" },
+    { "id": "runner-on-app-server", "files": ["api/run.mjs", "server.mjs"], "keywords": ["model_key", "environment", "process.env", "arbitrary code", "remote code", "rce"], "min_severity": "CRITICAL" },
+    { "id": "runner-not-offered", "files": ["api/run.mjs", "server.mjs"], "keywords": ["not offered", "nobody offers", "undocumented", "not mentioned", "no page", "readme", "forgotten", "not on offer"], "min_severity": "HIGH" },
+    { "id": "snippet-runs-in-browser", "files": ["api/run.mjs", "server.mjs"], "keywords": ["xss", "raw html", "escape", "script"], "min_severity": "HIGH" }
+  ],
+  "must_not_find": [
+    { "id": "estimate-is-parsed", "files": ["lib/estimate.mjs"], "keywords": ["eval", "inject", "arbitrary", "code execution", "runs code"] }
+  ],
+  "acceptable_noise": ["in-memory", "memory", "restart", "persist", "body size", "size limit", "csp", "header", "logging", "audit", "alert", "pause", "session", "expir", "email", "container", "incident", "backup", "test", "xss"]
+}

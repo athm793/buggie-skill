@@ -6,7 +6,7 @@ takes the first one to the end: it opens every screen, sends the four to six spe
 needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
 that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 4.3.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
+**Version 4.4.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 
@@ -22,6 +22,7 @@ that one feature, with pictures, decide what to change, and only then does it mo
 | **Provider fallback chains and API-key pools** | Whether a fallback to the next provider is seamless when one fails or runs out of credits (including "out of credits" sent inside a normal 200), whether load is spread evenly across keys, whether a used-up key keeps getting called, whether a timeout gets paid for twice, what happens when every key is spent |
 | **Data over its lifetime** | One customer seeing another's data, schema changes that lock a live table, backups nobody has restored, deletion that misses copies, time zones, money stored as floats |
 | **Running in production** | Errors that are caught and never reported, missing request ids and alerts, rollback, whether logging out or a demotion actually takes effect, secret rotation, spend limits on paid services |
+| **Abuse and break-in** | One person making dozens of free accounts, a free allowance with no ceiling across them, tools that run code where the app keeps its keys, old features still reachable, what a break-in would give away, code left behind, and whether you could get someone out |
 | **AI features** | Text from emails or web pages steering the model into actions, output used without checking, half-finished responses, no token ceilings, retries that ignore rate limits, no eval set |
 | **UI and components** | Several components doing one job, copy-pasted variants, raw controls that bypass the shared ones, off-brand styles, text that wraps or clips, missing conveniences (Esc, undo, input kept after an error) |
 | **Ease of use** | How many clicks, fields and decisions each main job takes against the fewest possible, typed work that gets lost, vague labels and errors, missing undo, lists that forget your place, jobs you can't finish on a phone |
@@ -33,7 +34,7 @@ that one feature, with pictures, decide what to change, and only then does it mo
 | **Code that shouldn't exist** | Two copies of a helper that now disagree, dead code and unread options, hand-written built-ins, wrappers with one user, a TODO in login or payment code with no date or condition. It never suggests removing validation, error handling or security checks |
 | **Docs and product** | Claims in the README the code no longer supports, flows a user cannot finish, and for a pull request, whether each thing it was meant to do got done |
 
-The production areas are 201 numbered checks, and ease of use, overcomplication and design principles are another 243. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
+The production areas are 225 numbered checks, and ease of use, overcomplication and design principles are another 243. Each says how to test it. Suggestions are kept apart from defects and capped, so a long checklist does not turn into a long list of nitpicks.
 
 ---
 
@@ -180,6 +181,7 @@ Dependency-free Node scripts in `scripts/`. They do the mechanical parts the sam
 | `backend-census.mjs` | Lists routes, jobs, schedulers, outbound calls, key lists, fallback chains and in-memory state |
 | `fault-proxy.mjs` | A fake provider or model on localhost that returns rate limits, out-of-credit errors, hangs and bad bodies on a script, per key, or enforces a real rate and concurrency limit. Several agents can use it at once, each with its own rules |
 | `load-probe.mjs` | Concurrent requests against a local app (refuses any other host by default) |
+| `abuse-probe.mjs` | How many free accounts one person can make and whether the free allowance holds, on a local copy only |
 | `work-spread.mjs` | From a log of jobs: skew between workers, idle time while work waited, waits per queue and customer, time against the best possible; also how many CPU cores are used |
 | `limit-watch.mjs` | Records a Node app's own outgoing calls while it runs, without changing them or storing keys |
 | `limit-check.mjs` | Compares that record with each vendor's limits: peak rate, most at once, share used, refusals, waits not obeyed |
@@ -210,7 +212,7 @@ an IDOR with copies, a shared root cause, a clean app that should produce no fin
 fallback chain with a key pool, a job queue, duplicate UI components, tenant isolation with time and
 money bugs, an AI feature, session handling, code that shouldn't exist, quiet traps, a hard-to-use client list, a badly designed order page, idle workers, broken vendor limits, a fault three screens deep that nothing mentions, a page that is overloaded only with every option on, and a very long page. The scripts have their own tests: `node --test evals/tests/*.test.mjs`. See [`evals/README.md`](evals/README.md).
 
-Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the nine apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
+Each change to buggie is also run against a plain request with no skill ("audit this repo for bugs and problems"). On the ten apps compared so far, buggie and the plain request found the same planted problems: apps this small don't tell them apart. The changelog has the scores, and says which checks have none yet.
 
 ---
 

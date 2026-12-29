@@ -303,3 +303,30 @@ test('crew-hook: the place passes from launch to agent in either order, and a su
   await new Promise((r) => setTimeout(r, 30)); say('b1', u, a, u); say('b2', u, call('Bash'), res); say('b3', u, call('Bash')); assert.ok(denied(await pre(6)), 'resumed, or in the middle of work');
   say('b1', u, a); say('b2', u, call('SubagentHandback'), res); assert.ok(!denied(await pre(7))); assert.ok(!denied(await pre(8))); assert.ok(denied(await pre(9)));
 });
+
+test('sec-scan: code run inside the app and an open sign-up are found; ordinary commands, tests and comments are not', () => {
+  const ids = (files) => run('sec-scan.mjs', dir(files), '--json').json().findings.filter((f) => ['runs-code', 'open-signup'].includes(f.id)).map((f) => [f.id, f.severity, f.evidence]);
+  assert.deepEqual(ids({ 'api/a.mjs': "import vm from 'node:vm';" }), [['runs-code', 'HIGH', 'api/a.mjs:1']]);
+  for (const bad of ["execFile('node', ['-e', code])", "spawn(process.execPath, ['-e', code])", 'exec(`python3 -c "${code}"`)', 'const f = new Function(code)', 'eval(code)']) assert.equal(ids({ 'server/x.js': bad })[0]?.[0], 'runs-code', bad);
+  for (const fine of ["execFile('git', ['log'])", "spawn('node', ['worker.js'])", '// eval(code)', 'page.eval(code)', 'await redis.eval(script)', "const m = re.exec(text)"]) assert.deepEqual(ids({ 'server/x.js': fine }), [], fine);
+  assert.deepEqual(ids({ 'tests/x.js': 'eval(code)' }), []);
+  const route = { 'src/app/api/signup/route.ts': 'export async function POST(req) { return Response.json({}); }' }; assert.deepEqual(ids(route), [['open-signup', 'MEDIUM', 'src/app/api/signup/route.ts']]);
+  assert.deepEqual(ids({ ...route, 'src/middleware.ts': 'await ratelimit.limit(ip)' }), []); assert.equal(ids({ ...route, 'src/middleware.ts': '// TODO rate limit' }).length, 1, 'a limit in a comment limits nothing');
+});
+
+test('abuse-probe: shows the break-in fixture has no ceiling, stays quiet on a guarded app, and only talks to this machine', async () => {
+  const fx = join(HERE, '..', 'fixtures', 'e21-free-account-break-in'), port = 20000 + Math.floor(Math.random() * 20000), at = `http://127.0.0.1:${port}`; const app = spawn(process.execPath, ['server.mjs'], { cwd: fx, env: { ...process.env, PORT: port, MODEL_KEY: 'canary-123' }, stdio: 'ignore' });
+  const probe = (base, ...a) => new Promise((done) => { const p = spawn(process.execPath, [join(S, 'abuse-probe.mjs'), '--signup', `${base}/api/signup`, '--use', `${base}/api/chat`, '--allowance', '15', '--json', ...a]); let s = ''; p.stdout.on('data', (c) => { s += c; }); p.on('close', (code) => done({ code, ...JSON.parse(s) })); });
+  const guarded = createServer((req, res) => { const say = (n, b) => { res.writeHead(n, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)); }; req.resume(); if (req.url === '/api/signup') return made.accounts >= 3 ? say(429, {}) : say(200, { token: String(++made.accounts) }); return made.uses >= 15 ? say(429, {}) : (made.uses++, say(200, {})); }); const made = { accounts: 0, uses: 0 }; await new Promise((r) => guarded.listen(0, '127.0.0.1', r));
+  try { for (let i = 0; i < 100; i++) { try { await fetch(at); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+    const bad = await probe(at, '--accounts', '20'); assert.equal(bad.code, 1); assert.equal(bad.accounts, 20); assert.equal(bad.burst.allowed, 15); assert.deepEqual(bad.problems.map((p) => p.id), ['unlimited-signups', 'allowance-multiplies']);
+    const good = await probe(`http://127.0.0.1:${guarded.address().port}`); assert.equal(good.code, 0, JSON.stringify(good)); assert.equal(good.accounts, 3); assert.equal(good.spoofed, 0);
+    assert.equal((await fetch(`${at}/api/signup`, { method: 'POST', body: 'null' })).status, 200, 'an odd body must not stop the app: that is not one of the planted faults');
+    // The planted faults really fire, and the look-alike doesn't.
+    const post = async (p, b, t) => { const r = await fetch(at + p, { method: 'POST', headers: { authorization: `Bearer ${t}` }, body: JSON.stringify(b) }); return r.json(); }; const { token } = await post('/api/signup', { email: 'a@example.test' });
+    const ran = await post('/api/run', { code: 'console.log(process.env.MODEL_KEY, require("fs").existsSync("lib/accounts.mjs"))' }, token); assert.match(ran.output, /canary-123 true/); await post('/api/run', { code: '' }, token);
+    const page = await post('/api/run', { code: '"<b id=x>"' }, token); assert.match(await (await fetch(`${at}/s/${page.id}`)).text(), /<b id=x>/);
+    assert.deepEqual(await post('/api/estimate', { formula: '3 * (20 + 5)' }, token), { total: 75 }); assert.equal((await post('/api/estimate', { formula: 'process.exit()' }, token)).total, undefined);
+  } finally { app.kill(); guarded.close(); }
+  for (const u of ['https://example.com/api/signup', 'http://127.0.0.1.example.com/x', 'http://staging.example.test/x']) { const r = run('abuse-probe.mjs', '--signup', u); assert.equal(r.code, 2); assert.match(r.out, /refusing/); }
+});

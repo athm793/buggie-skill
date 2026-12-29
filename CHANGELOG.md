@@ -1,5 +1,12 @@
 # Buggie changelog
 
+- **4.4.0** — **Abuse and break-in** (Phase 1.10, `abuse-and-breach.md`, `--abuse`), built from a real break-in at an app that had been checked with buggie: its code runner sat on the same server as the app. 24 checks: many free accounts from one person, a free allowance with no ceiling across them, code from a user or a model run where the app keeps its keys, features still reachable that nobody offers, how much one break-in gives away, what gets planted, and getting an attacker out. The links are followed as one chain and reported as one finding, besides the parts.
+  - **What was missing before.** Rate limits and running model output were one line each, about a single account and a single weakness. Nothing asked what forty accounts add up to, what submitted code can reach, or which routes nobody offers any more.
+  - **`abuse-probe.mjs`** measures how many accounts one address can make, whether the allowance holds when everything is sent at once, and whether a made-up `X-Forwarded-For` gets past the limit. It only talks to this machine, with no switch to change that.
+  - **`sec-scan`** reports code run inside the app (`runs-code`) and sign-up without any limit (`open-signup`), in JavaScript and TypeScript. Two real projects gave no false alarm.
+  - **Appendix B** has 20 classes: running code where the app lives, forgotten features, and one break-in giving everything are new.
+  - **Measured.** Test app e21, one run each: `security-engineer` and a plain request both found all five planted faults and left the correct look-alike alone. An app this small doesn't show that buggie finds more. Only buggie's run measured the accounts (30 of 30 in 0.1 s, 450 free messages instead of 15), and joined the steps into one chain.
+
 - **4.3.0** — **Never more than three subagents at once** (Act 1, hard rule 32). It counts specialists, skeptics, twin hunters, critics, fixers and reviewers together, in every mode; the rest queue. The old instruction was to launch the whole crew in one message.
   - **A check every three minutes for dead ones** (silent for 5 minutes): stop and resume once, then replace, clean up what they left running, fill the free place, and delete the check at the end. It reports each time, with usage.
   - **Buggie carries its own hook** (`crew-hook.mjs`, in the front matter of `buggie.md`), so the limit and the check no longer depend on the person's setup. It refuses the fourth subagent, asks for the check when subagents work without one, and reports every three minutes during long turns.

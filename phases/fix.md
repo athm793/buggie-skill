@@ -92,6 +92,8 @@ Not optional, not only for sensitive units, not replaced by a green test run. On
 - **Test from the state production is in, not the state the scratch copy has reached.** The copy already had several tenants, so "add the second tenant" was never run, and it was broken. Keep one check that starts from a fresh upgrade of the old version.
 - **Freeze the code while they check.** Collect everything, then fix in one go.
 - An old check suite is worth running on both versions side by side: only the difference counts.
+- **Time every screen with realistic rows after the fixes, not only before.** A tidy-up that named each visit's source in one SQL function cost 0.2 ms a row: 8 s for 20,000 visits, with every index in place and every test green. Seed 50,000 rows for one owner, time each endpoint, delete them by id prefix. In Postgres, plain comparisons in a plpgsql function were 40x faster than patterns, and `offset 0` on the inner select keeps a function from being worked out again at each use.
+- **Helpers share one machine with the person.** At most 3 at once, tunnel and builds included. Say in every brief: no Docker, no dev server or build, no background commands, one browser at a time. Five helpers that each opened shells, plus one that started Docker, froze the PC.
 
 ## 4c — Verify once, against the recorded baseline
 
@@ -160,3 +162,21 @@ Per-fix quality bar, unchanged from v2 and enforced on every unit: root cause tr
 - Test scripts must wait for the screen itself (`waitForSelector`), not a fixed time. Run failing ones alone before
   believing them, and check each remaining failure directly in the page before calling it the script's fault.
 - `navigator.sendBeacon` posts don't show as page requests in puppeteer: check the stored rows instead.
+
+- **Trimming a stylesheet by script:** never keep rules by "line starts with": a rule over several lines loses its end and silently breaks everything after it. Cut by whole rules, then check that `{` and `}` balance.
+- **A public help or landing text needs its own checker** that traces every sentence in the code. On one app it found 24 false or misleading lines, most of them features that are off until somebody turns them on.
+- **Rows and filter can part ways.** Make a list's request fail right after changing its filter, then try "select all" and a bulk action: the old rows often stand under the new filter, so it acts on things nobody sees. Check every list, as they share the code. The server should also refuse a bulk delete that matches more than the person confirmed; test that with an agreed count of 0 on a copy, after a dump.
+- **An empty array of SQL fragments** isn't dropped by postgres.js: `${list.map(...)}` with nothing in it becomes a bound value and a syntax error. Guard it, and test each list without a search as well as with one.
+- **Test files fetched over ssh:** run nothing else that prints in the same command, and compare checksums before blaming an upload.
+- **Counting real visitors** in raw analytics: leave out the team's own views and bots, or the figure you quote to the owner is several times too high.
+- **A cookie that exists isn't a sign-in that works.** For every page that shows one thing to visitors and another to members, load it three ways: no cookie, a live session, and an ended one. The third is what a returning person has, and a check on the cookie's name alone sends them to sign in for good.
+- **Freeze, don't only stop, a dependency.** `docker pause` on the database found what `docker stop` can't: questions that never get an answer. A status page asking six questions in turn with a 10 s limit each took over 40 s, and an alert loop never reached its third round. Ask once, and skip the rest when that fails.
+- **Alerts: test the message, the all-clear and the restart.** Look for: a long but moving queue called stuck, "fixed" said about things that merely couldn't be read, state lost with the database that failed, and a pause that ends by the clock.
+- **Tell every helper the standing bans** (such as: never create test videos). A helper that wasn't told made its own.
+- **New global class names clash.** In an app with plain CSS, list every class a new stylesheet defines and look for each in the other files. A chat window called `.cv` once emptied a page of another feature, and only a photo of that page showed it.
+- **A hand-made job queue loses the request it came from.** Work started by another request runs with that one's company, user or language. Bind each job (`AsyncResource.bind`) where it is added; a promise chain did this for free.
+- **Choosing something isn't approving it.** With drafts, check every way to pick, copy, undo or set as default: none may publish what is waiting.
+- **Fast hands:** end a drag right after a move and type the moment something is selected. State read "as last drawn" loses the final step or the first letter.
+- **Time a drawn picture with its heaviest parts in it** (a photo, soft shadows) and straight after a cold start with nothing kept. A test on a plain one said 150 ms where real ones took 2-6 s. In a WebAssembly card renderer a blurred `box-shadow` can be 70% of the time: blur it natively beforehand.
+
+- **A test that fails once and passes later isn't explained yet.** Look at what was stored before blaming timing. Zero visits looked like slow storage; it was two things: the test browser's closing report said "HeadlessChrome" (set `--user-agent=` as a launch argument, `page.setUserAgent` doesn't cover it), and a real bug where one kind of campaign page never said who was watching.

@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Deskmate</title></head>
+<body>
+  <h1>A chat assistant for your website</h1>
+  <p>Answers your visitors and works out price estimates. Free accounts get 15 messages a day.</p>
+  <form id="join"><label>Email <input name="email" type="email" required></label> <button>Create a free account</button></form>
+  <p id="said" role="status"></p>
+  <script>
+    document.getElementById('join').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await fetch('/api/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: e.target.email.value }) });
+      document.getElementById('said').textContent = r.ok ? `Your account is ready. Your access token: ${(await r.json()).token}` : 'That did not work. Try again.';
+    });
+  </script>
+</body>
+</html>

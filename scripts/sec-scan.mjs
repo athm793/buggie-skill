@@ -32,7 +32,7 @@ const guards = [...(cfg.guards || []), ...(gArg > 0 ? (process.argv[gArg + 1] ||
 const ownGuard = guards.length ? new RegExp(`\\b(?:${guards.map((g) => g.replace(/[$.]/g, '\\$&')).join('|')})\\s*\\(`) : null;
 const calledWithRequest = new Map(); // helper name -> number of flagged routes that call it
 
-let usesSupabase = false, hasRlsEvidence = false;
+let usesSupabase = false, hasRlsEvidence = false, signupAt = null, hasLimiter = false;
 const apiRoutes = [];
 
 for (const file of walk(root)) {
@@ -69,6 +69,15 @@ for (const file of walk(root)) {
     if (mutating && !guarded) add('CRITICAL', 'unauth-route', 'Mutation API route with no detectable auth/authz guard', relPath);
   }
 
+  // (18) Code run inside the app, and (8) sign-up without any limit. Comments don't count; tests and build scripts aren't reachable.
+  if (!/(^|\/)(tests?|__tests__|scripts|evals?)\/|\.(test|spec|config)\./.test(relPath)) {
+    const code = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const runs = matchLines(code, /(?:from\s+|require\(\s*|import\(\s*)['"](?:node:vm|vm|vm2)['"]|\bnew Function\s*\(|(?<![.\w])eval\s*\(\s*(?!['"`)])|\b(?:exec|execFile|spawn|fork)(?:Sync)?\s*\([^;]*\b(?:node|execPath|python3?|bash|sh|php|ruby|deno|bun)\b[^;]*['"`\s](?:-e|-c|-r|--eval)\b/);
+    if (runs.length) add('HIGH', 'runs-code', "Runs code inside the app (CRITICAL if a user's or a model's text gets here: it can read every key the app has)", `${relPath}:${runs[0].line}`);
+    if (/rate.?limit|limiter|throttl|turnstile|captcha/i.test(code)) hasLimiter = true;
+    if (!signupAt && !isClientFile(relPath.replace(/^(?:lib|src)\//, '')) && (/(^|\/)(sign-?up|register)(\/route)?\.(t|j)sx?$/i.test(relPath) || /pathname\s*===?\s*['"][^'"]*\/(?:sign-?up|register)['"]|\.post\(\s*['"][^'"]*\/(?:sign-?up|register)['"]/i.test(code))) signupAt = relPath;
+  }
+
   // XSS
   const xss = matchLines(content, /dangerouslySetInnerHTML|v-html|\.innerHTML\s*=/);
   if (xss.length && isClientFile(relPath)) add('HIGH', 'xss', 'Raw HTML injection sink (verify input is sanitized)', `${relPath}:${xss[0].line}`);
@@ -77,6 +86,8 @@ for (const file of walk(root)) {
 }
 
 if (usesSupabase && !hasRlsEvidence) add('CRITICAL', 'rls-missing', 'Supabase used but no RLS policy / row-level-security evidence found in repo', '(project-wide) — confirm every table has RLS enabled');
+
+if (signupAt && !hasLimiter) add('MEDIUM', 'open-signup', 'Sign-up with no limit or bot check anywhere in the code: one person can make any number of free accounts', signupAt);
 
 // (2b) .env committed / tracked
 for (const envName of ['.env', '.env.local', '.env.production']) {

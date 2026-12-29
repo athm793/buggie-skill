@@ -15,7 +15,7 @@ Run in Phase 1b (code) and test live in Phase 2.8 where possible. The premise: *
 | 5 | Broken access control / IDOR | HIGH | object fetched by `id` from params with no ownership check | AI keys on the id, not on *whose* id |
 | 6 | Missing input validation & injection (incl. SSRF) | HIGH | unparameterized queries, unvalidated request body, a user-supplied URL fetched server-side | Validation is "extra"; AI skips it |
 | 7 | Insecure file uploads | HIGH | no type/size limit, stored publicly, path from user input (traversal) | Happy-path upload only |
-| 8 | No rate limiting / bot protection | HIGH | auth + expensive/AI endpoints with no throttle | Never added → credential-stuffing + cost blowups |
+| 8 | No rate limiting / bot protection | HIGH | auth + expensive/AI endpoints with no throttle; sign-up unlimited; a free allowance counted per account with no ceiling over all of them | Never added → credential-stuffing + cost blowups |
 | 9 | Missing security headers & cookie flags | MEDIUM–HIGH | no CSP/HSTS/X-Content-Type-Options; session cookie missing `HttpOnly`/`Secure`/`SameSite`; no CSRF token on state-changing routes | Defaults omit them; AI doesn't add them |
 | 10 | Verbose errors / debug surface in prod | MEDIUM | stack traces to client, `/debug` routes, source maps shipped, `console.log` of secrets/tokens | AI's debugging left in |
 | 11 | Over-permissive CORS | MEDIUM–HIGH | `Access-Control-Allow-Origin: *` on an authed API | Copy-pasted to "fix" a CORS error |
@@ -25,7 +25,10 @@ Run in Phase 1b (code) and test live in Phase 2.8 where possible. The premise: *
 | 15 | PII / data-privacy gaps | MEDIUM–HIGH | sensitive data logged, stored unencrypted, no deletion path | Not modeled unless asked |
 | 16 | No security logging / monitoring | MEDIUM | auth/payment handlers with no audit log; no alerting | Can't detect a breach after the fact |
 | 17 | No backup / irreversible migration | MEDIUM | destructive migration with no down-path; no backup story | Ties to Phase 1.5b — data loss on next deploy |
+| 18 | Code from a user or a model run where the app runs | CRITICAL | `eval`, `new Function`, `vm`/`vm2`, `child_process`, `subprocess` fed by a request or by model output; the program can print the app's environment (Phase 1.10 X) | A "run code" tool works on the first try with `exec`; isolation is a project of its own |
+| 19 | Features left reachable that nobody offers | HIGH | routes, bots, demos and old versions that answer but are on no menu, price list or document (Phase 1.10 F) | Templates and earlier drafts stay; the link goes, the route doesn't |
+| 20 | One break-in gives everything | HIGH | the app can write its own files; provider keys without a spending cap; no pause switch, no way to tell whether something was planted (Phase 1.10 B, P, E) | Nobody asks "and then?" |
 
-**Rule:** classes 1–3 are the ones that actually get vibe-coded apps breached (public database, leaked key, open endpoint). If you can only check three, check those, live, first.
+**Rule:** classes 1–3 are the ones that actually get vibe-coded apps breached (public database, leaked key, open endpoint). If you can only check three, check those, live, first. Class 18 joins them whenever the app has any tool that runs code. Classes 8, 18, 19 and 20 are links of one chain: check them together with Phase 1.10.
 
 *Checklist synthesized from [astoj/vibe-security](https://github.com/astoj/vibe-security) (17 categories), [benavlabs/vibe-check](https://github.com/benavlabs/vibe-check) (17 vuln classes + AI rules), and [finehq/vibe-coding-checklist](https://github.com/finehq/vibe-coding-checklist) (AI-specific considerations), mapped onto this skill's phases and severity rubric.*

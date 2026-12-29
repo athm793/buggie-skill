@@ -49,6 +49,8 @@ Requires Node 18+ (ESM); `browser.mjs` and `screen-check.mjs` need Node 22+ and 
 
 **tx-scan.mjs** — transactions that use another connection inside, directly or through a helper it follows by name. Six requests at once on a small pool can freeze the whole app that way.
 
+**abuse-probe.mjs** — how many free accounts one address can make, whether the free allowance holds when everything is sent at once, and whether a made-up `X-Forwarded-For` gets past the limit. Only talks to this machine.
+
 **tunnel.mjs** — one ssh tunnel for the whole crew: keep-alive, a health check, a replacement when it goes silent, `find` by command line.
 
 Tests: `node --test ~/.claude/buggie/evals/tests/*.test.mjs`.
