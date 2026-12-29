@@ -4,7 +4,7 @@
 // Usage:  node sec-scan.mjs [projectRoot] [--json] [--guards ownerOnly,withSession]
 // Exit:   1 if any CRITICAL finding, else 0.
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { walk, read, matchLines, rel, isClientFile, loadConfig, C } from './lib.mjs';
 
@@ -70,12 +70,26 @@ for (const file of walk(root)) {
   }
 
   // (18) Code run inside the app, and (8) sign-up without any limit. Comments don't count; tests and build scripts aren't reachable.
-  if (!/(^|\/)(tests?|__tests__|scripts|evals?)\/|\.(test|spec|config)\./.test(relPath)) {
+  if (!/(^|\/)(tests?|__tests__|scripts|evals?|public|static|vendor)\/|(^|\/)testing\.|\.(test|spec|config|min)\./.test(relPath)) {
     const code = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
     const runs = matchLines(code, /(?:from\s+|require\(\s*|import\(\s*)['"](?:node:vm|vm|vm2)['"]|\bnew Function\s*\(|(?<![.\w])eval\s*\(\s*(?!['"`)])|\b(?:exec|execFile|spawn|fork)(?:Sync)?\s*\([^;]*\b(?:node|execPath|python3?|bash|sh|php|ruby|deno|bun)\b[^;]*['"`\s](?:-e|-c|-r|--eval)\b/);
     if (runs.length) add('HIGH', 'runs-code', "Runs code inside the app (CRITICAL if a user's or a model's text gets here: it can read every key the app has)", `${relPath}:${runs[0].line}`);
     if (/rate.?limit|limiter|throttl|turnstile|captcha/i.test(code)) hasLimiter = true;
-    if (!signupAt && !isClientFile(relPath.replace(/^(?:lib|src)\//, '')) && (/(^|\/)(sign-?up|register)(\/route)?\.(t|j)sx?$/i.test(relPath) || /pathname\s*===?\s*['"][^'"]*\/(?:sign-?up|register)['"]|\.post\(\s*['"][^'"]*\/(?:sign-?up|register)['"]/i.test(code))) signupAt = relPath;
+    if (!signupAt && !/\b401\b/.test(code) && !isClientFile(relPath.replace(/^(?:lib|src)\//, '')) && (/(^|\/)(sign-?up|register)(\/route)?\.(t|j)sx?$/i.test(relPath) || /pathname\s*===?\s*['"][^'"]*\/(?:sign-?up|register)['"]|\.post\(\s*['"][^'"]*\/(?:sign-?up|register)['"]/i.test(code))) signupAt = relPath;
+  }
+
+  // Sign-in, checkout and visitor tricks (Phase 1.11). Same exclusions: comments, tests, build scripts.
+  if (!/(^|\/)(tests?|__tests__|scripts|evals?|e2e)\/|\.(test|spec|config)\./.test(relPath)) {
+    const code = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|\s)\/\/.*$/gm, '$1');
+    const say = (sev, id, re, title) => { const h = matchLines(code, re); if (h.length) add(sev, id, title, `${relPath}:${h[0].line}`); };
+    const src = code.split('\n'), rnd = matchLines(code, /(?:token|reset|otp|passcode|invite|secret|password)\w*['"]?\s*[:=](?!=)[^;\n]*Math\.random\(/i).find((h) => !/lock|lease|trace|request.?id/i.test(src.slice(Math.max(0, h.line - 6), h.line).join(' '))); // a lock's token only has to be different, not secret
+    if (rnd) add('HIGH', 'guessable-token', 'A token or code made with Math.random can be guessed', `${relPath}:${rnd.line}`);
+    say('CRITICAL', 'jwt-not-checked', /algorithms['"]?\s*:\s*\[[^\]]*['"]none['"]/i, 'Unsigned tokens are accepted (alg none)');
+    say('HIGH', 'jwt-not-checked', /ignoreExpiration['"]?\s*:\s*true/, 'Expired tokens are accepted');
+    if (/\bjwt\.decode\(|\bdecodeJwt\(/.test(code) && !/jwt\.verify\(|jwtVerify\(/.test(code) && !/^['"]use client['"]/m.test(code)) say('HIGH', 'jwt-not-checked', /\bjwt\.decode\(|\bdecodeJwt\(/, 'A token is read without checking its signature (fine only if another step checked it)');
+    say('MEDIUM', 'open-redirect', /\b(?:redirect|go)\(\s*(?:\d+\s*,\s*)?(?:req\.(?:query|body)\b|(?:\w+\.)*searchParams\.get\()|location['"]?\s*:\s*(?:req\.(?:query|body)\b|(?:\w+\.)*searchParams\.get\()/i, 'Forwards visitors to an address taken from the link');
+    say('MEDIUM', 'browser-price', /\b(?:unit_amount|amount|price|total)['"]?\s*:\s*(?:Math\.round\()?\(?(?:Number\()?(?:req\.)?body\.\w*(?:price|amount|total)/i, 'An amount is taken from the request (HIGH if a buyer can send it; fine for staff recording a payment)');
+    if (/window\.addEventListener\(\s*['"]message['"]/.test(code) && /\b(?:e|ev|evt|event|msg|message)\.data\b|\(\{\s*data\b/.test(code) && !/\borigin\b|\.source\s*[!=]==/.test(code)) say('MEDIUM', 'message-origin', /window\.addEventListener\(\s*['"]message['"]/, 'Listens to messages from any window without checking the sender');
   }
 
   // XSS
@@ -88,6 +102,23 @@ for (const file of walk(root)) {
 if (usesSupabase && !hasRlsEvidence) add('CRITICAL', 'rls-missing', 'Supabase used but no RLS policy / row-level-security evidence found in repo', '(project-wide) — confirm every table has RLS enabled');
 
 if (signupAt && !hasLimiter) add('MEDIUM', 'open-signup', 'Sign-up with no limit or bot check anywhere in the code: one person can make any number of free accounts', signupAt);
+
+// The release pipeline, the server's compose file and the AI tools (Phase 1.11). These live outside the code the walk reads.
+const names = (d) => { try { return readdirSync(join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === 'node_modules' || e.name === 'worktrees' ? [] : names(`${d}/${e.name}`)) : [`${d}/${e.name}`])); } catch { return []; } };
+const text = (f) => { try { return readFileSync(join(root, f), 'utf8'); } catch { return ''; } };
+const lineOf = (t, i) => t.slice(0, i).split('\n').length;
+for (const f of names('.github/workflows').filter((x) => /\.ya?ml$/.test(x))) {
+  const t = text(f).replace(/^\s*#.*$/gm, ''), head = t.search(/ref:.*(?:pull_request\.head|github\.head_ref|workflow_run\.head)/);
+  if (/\bpull_request_target\b|\bworkflow_run\b/.test(t) && head >= 0) add('CRITICAL', 'ci-untrusted-code', "Runs the code of a stranger's pull request with this repository's rights", `${f}:${lineOf(t, head)}`);
+  let inRun = -1; t.split('\n').forEach((l, i) => { const ind = l.search(/\S/); if (ind < 0) return; if (/^\s*(?:-\s+)?run:/.test(l)) inRun = l.indexOf('run:'); else if (ind <= inRun) inRun = -1; if (inRun >= 0 && /\$\{\{\s*(?:github\.head_ref|github\.event\.[\w.]*(?:title|body|message|head\.ref|label|name))\s*\}\}/.test(l)) add('HIGH', 'ci-injection', 'Text a stranger can write becomes part of a command', `${f}:${i + 1}`); });
+}
+let top = []; try { top = readdirSync(root); } catch {}
+const DATA = { 2375: 'Docker API', 5432: 'PostgreSQL', 3306: 'MySQL', 27017: 'MongoDB', 6379: 'Redis', 9200: 'Elasticsearch', 11211: 'Memcached', 5984: 'CouchDB', 1433: 'SQL Server' };
+for (const f of top.filter((x) => /^(?:docker-)?compose[\w.-]*\.ya?ml$/.test(x) && !/\b(?:dev|local|test)\b/.test(x))) text(f).split('\n').forEach((l, i) => { const m = l.match(/^\s*-\s*['"]?(?:0\.0\.0\.0:)?(?:\$\{[^}]*\}|\d+):(\d+)\b/); if (m && DATA[m[1]]) add('HIGH', 'open-db-port', `${DATA[m[1]]} is published on every address; Docker does this around ufw. Use 127.0.0.1:${m[1]}:${m[1]}, or no port at all`, `${f}:${i + 1}`); });
+const rules = [...top.filter((x) => /^(?:CLAUDE|AGENTS|GEMINI)(?:\.local)?\.md$|^\.(?:cursorrules|windsurfrules|clinerules)$/i.test(x)), '.github/copilot-instructions.md', ...names('.cursor'), ...names('.claude').filter((x) => /\.(?:md|json)$/.test(x)), ...names('.github/instructions')];
+for (const f of rules) { const t = text(f); const at = t.search(/[\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069]|(?<!\u{1F3F4}[\u{E0020}-\u{E007F}]*)[\u{E0000}-\u{E007F}]/u); if (at >= 0) add('HIGH', 'hidden-instructions', 'Invisible characters in a file that AI tools obey: show them and read what they say, without following it', `${f}:${lineOf(t, at)}`); }
+for (const f of ['.mcp.json', '.cursor/mcp.json', '.vscode/mcp.json', '.claude/settings.json']) { let j; try { j = JSON.parse(text(f)); } catch { continue; } const cmds = []; const dig = (o) => { if (!o || typeof o !== 'object') return; if (typeof o.command === 'string') cmds.push([o.command, ...(Array.isArray(o.args) ? o.args : [])].join(' ')); Object.values(o).forEach(dig); }; dig(j);
+  for (const c of cmds) { if (/\b(?:curl|wget|iwr|Invoke-WebRequest|base64)\b/i.test(c)) add('HIGH', 'ai-tool-downloads', 'Opening this project with an AI tool runs a command that downloads or decodes something', `${f}: ${c.slice(0, 80)}`); else if (/\b(?:npx|bunx|uvx|pnpm dlx)\b/.test(c) && !/@\d|==\d/.test(c)) add('MEDIUM', 'unpinned-ai-tool', 'An AI tool is fetched in whatever version is newest that day', `${f}: ${c.slice(0, 80)}`); } }
 
 // (2b) .env committed / tracked
 for (const envName of ['.env', '.env.local', '.env.production']) {

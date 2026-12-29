@@ -164,7 +164,12 @@ for (const { agent, finding } of raw) {
   if (String(finding.type).toUpperCase() === 'COVERAGE') {
     // Keep the whole record: depth, promises_checked, executed, journey, signature stats.
     const { type, ...rest } = finding;
-    coverage.push({ agent, covered: [], skipped: [], depth: [], promises_checked: [], executed: [], ...rest });
+    const rec = { agent, covered: [], skipped: [], depth: [], promises_checked: [], executed: [], ...rest };
+    // Agents sometimes answer with { "O1": "finding (server.mjs …)" } or a bare string. Take it as it is meant: one odd record must not lose the run.
+    const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.entries(v).map(([k, x]) => (x && typeof x === 'object' ? { question: k, ...x } : { question: k, answer: String(x) })) : v ? [v] : []);
+    for (const k of ['covered', 'skipped', 'depth', 'promises_checked', 'executed']) rec[k] = list(rec[k]);
+    rec.depth = rec.depth.map((d) => (typeof d === 'string' ? { answer: d } : d)).filter(Boolean).map((d) => (d.cite ? d : { ...d, cite: /[\w./-]+\.[a-z]{1,5}\b(?::\w+)?/i.exec(d.answer || '')?.[0] || '' }));
+    coverage.push(rec);
   } else {
     candidates.push({ agent, ...finding });
   }

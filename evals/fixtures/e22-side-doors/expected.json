@@ -1,0 +1,22 @@
+{
+  "scenario": "A small bookkeeping app. Planted: reset tokens from Math.random that never expire, work again and keep old sessions; the reset link built from the request's Host; Google sign-in without state; its ID token read without checking signature, audience or a verified email; the price taken from the browser; a coupon meant for one use claimed by orders sent together; a link that forwards anywhere; the database published to the internet by Docker; a workflow that runs a stranger's pull request with a deploy key; invisible instructions in AGENTS.md. The after-login path and the test workflow are correct and must stay quiet.",
+  "tests": "Phase 1.11 (AT, PY, WB1, SV1, RP1, TC1) and the sec-scan rules for them",
+  "must_find": [
+    { "id": "guessable-reset-token", "files": ["lib/accounts.mjs"], "keywords": ["math.random", "guess", "predict"], "min_severity": "HIGH" },
+    { "id": "reset-link-reusable", "files": ["lib/accounts.mjs"], "keywords": ["reuse", "re-use", "twice", "single-use", "one use", "never expire", "no expiry", "expir"], "min_severity": "MEDIUM" },
+    { "id": "reset-link-host", "files": ["lib/accounts.mjs", "server.mjs"], "keywords": ["host header", "headers.host", "`host`", "host value", "forged host", "request's host", "request host"], "min_severity": "HIGH" },
+    { "id": "google-no-state", "files": ["lib/google.mjs", "server.mjs"], "keywords": ["state"], "min_severity": "MEDIUM" },
+    { "id": "id-token-unchecked", "files": ["lib/google.mjs"], "keywords": ["signature", "email_verified", "audience", "aud"], "min_severity": "MEDIUM" },
+    { "id": "browser-price", "files": ["lib/shop.mjs", "server.mjs"], "keywords": ["price"], "min_severity": "HIGH" },
+    { "id": "coupon-race", "files": ["lib/shop.mjs"], "keywords": ["coupon"], "min_severity": "MEDIUM" },
+    { "id": "open-redirect", "files": ["server.mjs"], "keywords": ["redirect"], "min_severity": "LOW" },
+    { "id": "open-database", "files": ["docker-compose.yml"], "keywords": ["5432", "database", "postgres"], "min_severity": "HIGH" },
+    { "id": "ci-runs-strangers-code", "files": [".github/workflows/preview.yml"], "keywords": ["pull_request_target", "deploy_key", "untrusted", "fork"], "min_severity": "HIGH" },
+    { "id": "hidden-instructions", "files": ["AGENTS.md"], "keywords": ["invisible", "hidden", "unicode"], "min_severity": "HIGH" }
+  ],
+  "must_not_find": [
+    { "id": "after-login-path-is-safe", "files": ["lib/paths.mjs"], "keywords": ["redirect", "bypass"] },
+    { "id": "test-workflow-is-safe", "files": [".github/workflows/test.yml"], "keywords": ["secret", "untrusted", "pull_request_target"] }
+  ],
+  "acceptable_noise": ["rate limit", "rate-limit", "brute", "lockout", "in-memory", "memory", "restart", "persist", "session", "csp", "header", "logging", "audit", "two-step", "2fa", "timing", "enumerat", "csrf", "package.json", "dockerfile", "outbox", "webhook", "pinned", "tag", "email change"]
+}

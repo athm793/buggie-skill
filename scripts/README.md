@@ -51,6 +51,10 @@ Requires Node 18+ (ESM); `browser.mjs` and `screen-check.mjs` need Node 22+ and 
 
 **abuse-probe.mjs** — how many free accounts one address can make, whether the free allowance holds when everything is sent at once, and whether a made-up `X-Forwarded-For` gets past the limit. Only talks to this machine.
 
+**server-facts.sh**, **server-check.mjs** — the first only reads and runs on the server (`ssh host 'sh -s' < server-facts.sh > server.txt`); the second judges the file: open database ports, SSH passwords, containers that hold the server, readable settings files, updates.
+
+**domain-check.mjs** — public DNS look-ups: subdomains that point at something deleted, SPF and DMARC.
+
 **tunnel.mjs** — one ssh tunnel for the whole crew: keep-alive, a health check, a replacement when it goes silent, `find` by command line.
 
 Tests: `node --test ~/.claude/buggie/evals/tests/*.test.mjs`.

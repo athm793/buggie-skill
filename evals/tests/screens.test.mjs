@@ -9,7 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer } from 'node:http';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), S = join(HERE, '..', '..', 'scripts'), FX = join(HERE, '..', 'fixtures'), kids = []; const out = mkdtempSync(join(tmpdir(), 'buggie screens ')); after(() => { for (const k of kids) k.kill(); rmSync(out, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); });
-async function check(fixture, screens) { const port = 4400 + Math.floor(Math.random() * 300); const k = spawn(process.execPath, ['server.mjs'], { cwd: join(FX, fixture), env: { ...process.env, PORT: String(port) }, stdio: 'ignore' }); kids.push(k); const base = `http://127.0.0.1:${port}`; for (let i = 0; i < 50; i++) try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
+// A free port from the system: a random one can meet another test's app that is still running.
+const freePort = () => new Promise((r) => { const s = createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => r(port)); }); });
+async function check(fixture, screens) { const port = await freePort(); const k = spawn(process.execPath, ['server.mjs'], { cwd: join(FX, fixture), env: { ...process.env, PORT: String(port) }, stdio: 'ignore' }); kids.push(k); const base = `http://127.0.0.1:${port}`; for (let i = 0; i < 50; i++) try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 100)); }
   const plan = join(out, fixture + '.json'); writeFileSync(plan, JSON.stringify({ base, audiences: { staff: {} }, screens })); const p = spawn(process.execPath, [join(S, 'screen-check.mjs'), plan, '--out', join(out, fixture)]); let text = ''; p.stdout.on('data', (c) => { text += c; }); p.stderr.on('data', (c) => { text += c; }); const code = await new Promise((r) => p.on('exit', r)); const rows = JSON.parse(readFileSync(join(out, fixture, 'screens.json'), 'utf8')).rows; return { code, text, at: (id, w) => rows.find((r) => r.id === id && r.width === w) }; }
 const kinds = (r) => r.hits.map((h) => h.row);
 

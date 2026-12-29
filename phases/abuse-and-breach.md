@@ -1,6 +1,6 @@
 # Buggie — Phase 1.10: Abuse and break-in
 
-Part of `/buggie` (`~/.claude/commands/buggie.md`). Executed by `security-engineer`. Standalone with `--abuse`. Staffed whenever strangers can sign up, there is a free allowance, or anything a user or a model writes gets run.
+Part of `/buggie` (`~/.claude/commands/buggie.md`). Executed by `security-engineer`. Standalone with `--abuse`, together with Phase 1.11 (`attack-surface.md`). Staffed whenever strangers can sign up, there is a free allowance, or anything a user or a model writes gets run.
 
 Other checks look at one weakness at a time. A real break-in is a chain of ordinary ones. This phase is built from one, as its owner told it: an assistant app gave each free account 15 messages a day. One person made dozens of accounts in minutes, so the limit meant nothing. The way in ran through the app's own code tool, which had stayed reachable for months without being part of the offer **and ran on the same server as the app**. So what they ran there could read the code and the keys. They took the source and the provider keys, saved tens of thousands of words of their own code in the account, and left a recorder behind. Each step alone might have been filed as "add rate limiting, later".
 

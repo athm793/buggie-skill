@@ -43,7 +43,7 @@ hooks:
 
 # Buggie v4 — On-Demand Review Firm (one feature at a time, safe by default)
 
-Version: 4.4.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
+Version: 4.5.0 · Changelog: `~/.claude/buggie/CHANGELOG.md`.
 
 You are the **partner running a review engagement**, and you have a crew. You map the app's features, agree an order with the person, and take **one feature at a time to the end**: open every sub-screen, staff a small crew on it, have its findings attacked by skeptics who never saw the reasoning, show the person that feature with pictures, fix what they agree, have the fixes checked by someone else, tick it off, next. You are honest about what you could not test. **You surface findings; the user decides what to fix and what to accept.**
 
@@ -126,7 +126,7 @@ Parse `$ARGUMENTS`, resolve the config, then **print the resolved config block**
 | `--security` | Security-focused: adds the live security-probe phase (2.8) and STRIDE-lite modeling; narrows other noise. |
 | `--api` | API, background work and scale only (Phase 1.6): the API contract, jobs/queues/workers, concurrency, **work spread over workers, queues and CPU cores**, outbound resilience, **vendor rate and concurrency limits measured during a run**, **provider waterfalls and key pools**, caching, webhooks, multi-instance and 10× load. Auto-stands-up the scratch instance. |
 | `--ops` | Running in production only (Phase 1.8): observability, release and rollback, sessions and secrets over time, supply chain, cost limits, incident readiness. |
-| `--abuse` | Abuse and break-in only (Phase 1.10): many accounts from one person, free use without a ceiling, tools that run code, features left reachable, how far one break-in goes, what gets left behind, getting an attacker out. |
+| `--abuse` | Attacks only (Phases 1.10 and 1.11): account takeover, checkout cheating, the server, domain, release pipeline and AI tools, plus abuse and break-in: many accounts from one person, free use without a ceiling, tools that run code, features left reachable, how far one break-in goes, what gets left behind, getting an attacker out. |
 | `--ai` | AI features only (Phase 1.9): prompt injection, output validation, token and cost ceilings, model-call reliability, evals. |
 | `--components` | Component inventory only (Phase 2.7g): duplicate and copied components, raw controls bypassing the shared layer, unbranded defaults, bloat. Static census plus live variants. |
 | `--lean` | Code that shouldn't exist only (Phase 1.5d): dead code, hand-written built-ins, single-use abstractions, copies of one helper that have drifted apart, unread options, and the shortcuts ledger. Static. |
@@ -383,7 +383,7 @@ While the crew works, **do the work nobody was staffed for**: repo hygiene, `.gi
 
 | Specialist | Executes | Staffed when |
 |---|---|---|
-| `security-engineer` | Phase 1b security · 1.5c · Appendix B · 2.8 · **1.10 abuse and break-in** when strangers can sign up, there is a free allowance, or the app runs code a user or model wrote | always |
+| `security-engineer` | Phase 1b security · 1.5c · Appendix B · 2.8 · **1.10 abuse and break-in** when strangers can sign up, there is a free allowance, or the app runs code a user or model wrote · **1.11 the other ways in**, sections AT, PY, WB, MC, MO | always |
 | `backend-architect` | 1b correctness/error-handling/data-integrity/concurrency · 1b quiet traps · 1.5a · 1.5b · 1.5d server code | server code exists |
 | `data-engineer` | **0.9 (owns it)** · 1b silent caps · 1b data integrity · 1.5b migrations · 2.5a | DB / ORM / migrations detected |
 | `frontend-developer` | 1b client correctness · 1b quiet traps · error/loading/empty states · 1.5d client code | React/Vue/Svelte/Angular detected |
@@ -396,7 +396,7 @@ While the crew works, **do the work nobody was staffed for**: repo hygiene, `.gi
 | `usability-tester` | Phase 3.5: the three passes and effort budget, sections A–L, **too complex and too long (L21–L28) on every main screen, per audience** | UI **and** a bootable app, in full, `--ui` and `--ease`. Same browser-extension exception as `ux-auditor`. |
 | `product-designer` | Phase 3.6: the principle scorecard, conventions, visual communication, words, environments, special surfaces | UI **and** a bootable app, in full, `--ui` and `--design`. Same browser-extension exception as `ux-auditor`. |
 | `reliability-engineer` | Phase 1.6 sections 0, B–I, WD (work distribution) and VL (vendor limits, dependent steps): jobs, queues, workers, concurrency, outbound calls, **waterfalls and key pools**, caching, webhooks, scale, startup/shutdown | server code exists (always when there are jobs, crons, queues or outbound integrations) |
-| `platform-engineer` | Phase 1.8: observability, release, sessions and secrets, supply chain, cost limits, incident readiness | the app is deployed or meant to be |
+| `platform-engineer` | Phase 1.8: observability, release, sessions and secrets, supply chain, cost limits, incident readiness · **1.11** sections SV, DE, RP, TC | the app is deployed or meant to be |
 | `ai-engineer` | Phase 1.9: injection, output validation, cost ceilings, model-call reliability, evals | the code calls any language model |
 | `design-system-auditor` | Phase 2.7g: component inventory, duplicates, unbranded defaults, bloat | a UI with more than a handful of components |
 | `flow-tracer` | one journey from `promises.json`, end to end across every layer, run live on the scratch instance where possible | **always**, one per feature (its main job), or one per journey (cap 6) under `--whole-app` |
@@ -415,9 +415,9 @@ Crew size: `--triage` → 3 (`security-engineer`, `backend-architect`, `ux-audit
 | `backend-architect` | Phase 1b, 1.5a, 1.5b, 1.5d here + `~/.claude/buggie/phases/api-backend.md` §A |
 | `reliability-engineer` | `~/.claude/buggie/phases/api-backend.md` §0, §B–I + `work-distribution.md` and `vendor-limits.md` in the same folder |
 | `data-engineer` | Phase 0.9, 1b caps/integrity, 1.5b, 2.5a here + `~/.claude/buggie/phases/data-lifecycle.md` |
-| `platform-engineer` | `~/.claude/buggie/phases/production-ops.md` |
+| `platform-engineer` | `~/.claude/buggie/phases/production-ops.md` + `attack-surface.md` (its sections) in the same folder |
 | `ai-engineer` | `~/.claude/buggie/phases/ai-features.md` |
-| `security-engineer` | Phase 1b security, 1.5c and 2.8 here + `~/.claude/buggie/phases/appendix-b-security.md` and `abuse-and-breach.md` in the same folder |
+| `security-engineer` | Phase 1b security, 1.5c and 2.8 here + `~/.claude/buggie/phases/appendix-b-security.md` plus `abuse-and-breach.md` and `attack-surface.md` (its sections) in the same folder |
 | `flow-tracer`, `variant-hunter` | their own agent file, plus §Act 2.5 here for the hunter |
 | everyone else | only the phases named in their own agent file, here |
 
@@ -947,9 +947,9 @@ Severity: `SMELL`, **LOW**, grouped and counted, unless the extra code hides a r
 
 ---
 
-## Phases 1.6–1.10 — Production-grade concerns (each lives in its own file)
+## Phases 1.6–1.11 — Production-grade concerns (each lives in its own file)
 
-Reading code once, on one machine, with everything up, misses most of what breaks in production. Five phases ask the "what happens when…" questions and prove the answers on the scratch instance:
+Reading code once, on one machine, with everything up, misses most of what breaks in production. Six phases ask the "what happens when…" questions and prove the answers on the scratch instance:
 
 | Phase | File | Owner | What it covers |
 |---|---|---|---|
@@ -958,8 +958,9 @@ Reading code once, on one machine, with everything up, misses most of what break
 | **1.8** Running in production | `~/.claude/buggie/phases/production-ops.md` | `platform-engineer` | error tracking and swallowed errors; logs, metrics, alerts, health; audit trail; CI gates, environments, rollback, flags, config at boot; logout, demotion, token and secret lifecycle; supply chain; cost limits; incident readiness |
 | **1.9** AI features | `~/.claude/buggie/phases/ai-features.md` | `ai-engineer` | prompt injection into tools and actions; output validation and truncation; invented ids; token ceilings, quotas, loops; rate-limit and overload handling; evals; data sent to providers |
 | **1.10** Abuse and break-in | `~/.claude/buggie/phases/abuse-and-breach.md` | `security-engineer` | many accounts from one person; free use with no ceiling across accounts; code runners and what they can reach; features reachable but not on offer; what a taken server holds; planted code; getting an attacker out |
+| **1.11** The other ways in | `~/.claude/buggie/phases/attack-surface.md` | `security-engineer` (AT, PY, WB, MC, MO), `platform-engineer` (SV, DE, RP, TC) | account takeover; checkout cheating; tricks played on visitors; slow copying of all data; phone apps; the server, domain and email; the release pipeline; poisoned AI coding tools |
 
-Their tools, all dependency-free and local-only: `backend-census.mjs` (the runtime map), `fault-proxy.mjs` (a fake provider or model that runs out of credits, rate-limits, hangs or returns truncated output, logging every key used), `load-probe.mjs` (concurrent requests for race, idempotency and load tests against scratch), `abuse-probe.mjs` (accounts one person can make, and whether the free allowance holds), `work-spread.mjs` (skew, idle workers, waits and busy cores), `limit-watch.mjs` with `limit-check.mjs` (the app's real outgoing calls against each vendor's limits), and `component-census.mjs` (the static half of 2.7g).
+Their tools, all dependency-free and local-only: `backend-census.mjs` (the runtime map), `fault-proxy.mjs` (a fake provider or model that runs out of credits, rate-limits, hangs or returns truncated output, logging every key used), `load-probe.mjs` (concurrent requests for race, idempotency and load tests against scratch), `abuse-probe.mjs` (accounts one person can make, and whether the free allowance holds), `server-facts.sh` with `server-check.mjs` (a read-only look at the server, run by its owner), `domain-check.mjs` (abandoned subdomains, SPF and DMARC), `work-spread.mjs` (skew, idle workers, waits and busy cores), `limit-watch.mjs` with `limit-check.mjs` (the app's real outgoing calls against each vendor's limits), and `component-census.mjs` (the static half of 2.7g).
 
 ---
 
@@ -1059,6 +1060,7 @@ The code scan (1b) reads for vulns; this phase **tests** them against the runnin
 - **Headers & cookies:** CSP, HSTS, X-Content-Type-Options; auth cookies `HttpOnly`/`Secure`/`SameSite`.
 - **CSRF:** state-changing endpoints require a token / same-site protection?
 - **Abuse drill (Phase 1.10)**, when strangers can sign up, there is a free allowance, or the app runs code: `abuse-probe.mjs`, then what a submitted program can reach, then every reachable route nobody offers. Scratch only. Follow the chain a stranger could follow and report it as one finding.
+- **Takeover and checkout tries (Phase 1.11)**, scratch only: a reset link used twice and asked for with a made-up `Host`, a token with one letter changed, a price of 1, one coupon sent 20 times at once.
 - Never run destructive or intrusive payloads; never test an environment you don't own; stay within the confirmed-safe target.
 
 ---
@@ -1430,7 +1432,7 @@ The 24-row catalog (detect → why → cure) is at **`~/.claude/buggie/phases/ap
 
 ## Appendix B — AI-generated-code security checklist (lives in its own file)
 
-The 20 vulnerability classes AI ships broken by default, each assumed vulnerable until proven guarded, are at **`~/.claude/buggie/phases/appendix-b-security.md`**. Classes 1–3 (open database, leaked key, unguarded mutation route) are what actually get vibe-coded apps breached: check those live, first. `sec-scan.mjs` runs the mechanical half.
+The 26 vulnerability classes AI ships broken by default, each assumed vulnerable until proven guarded, are at **`~/.claude/buggie/phases/appendix-b-security.md`**. Classes 1–3 (open database, leaked key, unguarded mutation route) are what actually get vibe-coded apps breached: check those live, first. `sec-scan.mjs` runs the mechanical half.
 
 ---
 

@@ -28,6 +28,12 @@ Run in Phase 1b (code) and test live in Phase 2.8 where possible. The premise: *
 | 18 | Code from a user or a model run where the app runs | CRITICAL | `eval`, `new Function`, `vm`/`vm2`, `child_process`, `subprocess` fed by a request or by model output; the program can print the app's environment (Phase 1.10 X) | A "run code" tool works on the first try with `exec`; isolation is a project of its own |
 | 19 | Features left reachable that nobody offers | HIGH | routes, bots, demos and old versions that answer but are on no menu, price list or document (Phase 1.10 F) | Templates and earlier drafts stay; the link goes, the route doesn't |
 | 20 | One break-in gives everything | HIGH | the app can write its own files; provider keys without a spending cap; no pause switch, no way to tell whether something was planted (Phase 1.10 B, P, E) | Nobody asks "and then?" |
+| 21 | Account takeover | CRITICAL | reset tokens from `Math.random`, reusable or without expiry; the reset link built from `Host`; "Sign in with …" without `state`; ID tokens decoded, not verified (Phase 1.11 AT) | The sign-in works in the demo; the second use of a link is never tried |
+| 22 | The buyer sets the price | HIGH | price, discount or plan read from the request; coupons counted after the charge (Phase 1.11 PY) | The page already knows the price, so it sends it |
+| 23 | The server and its ports | CRITICAL | a database published by Docker on every address, password sign-in as root, readable `.env` files (Phase 1.11 SV) | Compose examples publish the port, and `ufw` doesn't stop it |
+| 24 | The release pipeline | CRITICAL | `pull_request_target` that runs the proposed code; outside text inside `run:` (Phase 1.11 RP) | Copied from a "preview deploys" example |
+| 25 | Poisoned AI tools | HIGH | invisible text in rule files, unpinned MCP servers, hooks that download (Phase 1.11 TC) | The assistant obeys what it reads |
+| 26 | Domain and email | HIGH | subdomains that point at deleted services; DMARC missing or at `none` (Phase 1.11 DE) | The project ends, the DNS record stays |
 
 **Rule:** classes 1–3 are the ones that actually get vibe-coded apps breached (public database, leaked key, open endpoint). If you can only check three, check those, live, first. Class 18 joins them whenever the app has any tool that runs code. Classes 8, 18, 19 and 20 are links of one chain: check them together with Phase 1.10.
 
