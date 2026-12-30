@@ -42,7 +42,7 @@ copy and pass the file's contents to `page.evaluate`. Each check maps to one sta
 | `ease()` | the measurable ease-of-use rows: vague labels, disabled with no reason, hover-only actions, raw values and statuses, wrong plurals, unstated rules, rows that are not links, small targets, empty screens with no next step | 3.5 |
 | `nesting()` | dialogs on dialogs, tabs in tabs, third-level menus, boxes in boxes, scroll boxes in scroll boxes, repeated actions; plus `load`, how much one screen asks for at once | 3.5 L |
 | `principles()` | labels nearer the wrong field, headings nearer what came before, heading sizes out of order, colour as the only signal, stretched, blurry or broken pictures, slow responses, fixed bars, right-to-left text laid out left to right, missing share details | 3.6 |
-| `quiet()` | what could go: facts joined by `·` or `\|`, small all-caps labels, "01" numbering, sparkle icons, monospace prose, a badge on nearly every row, one sentence shown twice, a chosen tab that turns bold | Appendix A 10–23, 2.7j, 3.5 L29 |
+| `quiet()` | what could go: facts joined by `·` or `\|`, small all-caps labels, "01" numbering, sparkle icons, monospace prose, a badge on nearly every row, one sentence shown twice, a chosen tab that turns bold, a bordered box or a red action in every row, a short value that wraps in its cell | Appendix A 10–23, 2.7j, 3.5 L29 |
 | `enumerate()` | **every interactive node in document order** | this output *is* the checklist |
 
 **Configure it for the app first.** Set `window.__AUDIT_CONFIG` before injecting: the app's overlay selector, its enhanced-select marker, extra floating layers, and above all `tokens` (brand colours, radii, fonts from the project's design file). Without tokens, `brand()` can still find browser and framework defaults but cannot say what is off-brand.
@@ -216,6 +216,12 @@ Run `__AUDIT.quiet()` on every surface, then check these. Text people typed them
 | Q6 | One loading placeholder, shaped like what replaces it. No skeleton followed by another skeleton or a spinner, and **no "nothing here yet" flashing before the data arrives** | slow the network (Slow 4G), screenshot every 200 ms from click to content, and count the different states |
 | Q7 | Hierarchy comes from size and weight first. Colour is for meaning (3.6 S3): cover the colours and the order of importance is still clear | greyscale screenshot (`filter: grayscale(1)`) |
 | Q8 | A change to one page was made on all its sibling pages: same header, filters, row height and empty state | put the siblings' screenshots side by side |
+
+| Q9 | An editable value repeated down a table reads as text, with a caret, and gets its border on hover **and on keyboard focus**. A form's own fields keep their borders, and so does an edit-everything grid (stock counts); on a touch screen something must still show it can be changed | `quiet()` `bordered-input-every-row` |
+| Q10 | A routine destructive action in every row (Remove, Delete) is neutral until its confirmation, where it turns red. A single destructive button on a page may stay red (3.5 E4) | `quiet()` `red-action-every-row` |
+| Q11 | Stacked blocks share column edges: a form above the table it adds to lines its fields up with the table's columns, unless it wraps on a phone | left edges of the fields against the columns, at 1280 |
+| Q12 | Table columns fit their content and **one** column takes the leftover width, so a row's action stays near the value it changes | the distance from the value to its action, on the widest screen |
+| Q13 | A name, date, amount or status never wraps inside a table cell. Widen the column first; truncate only where the full text can still be read (2.7h) | `quiet()` `cell-wraps`; long free text (notes, addresses) may wrap |
 
 Q5 and the empty flash in Q6 are defects. The rest are LOW and grouped, unless you can show the harm.
 
