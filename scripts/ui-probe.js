@@ -198,6 +198,17 @@ window.__AUDIT = (() => {
       for (const list of all("table tbody,ul,ol,[role=rowgroup],[role=list]")) { const rows = [...list.children].filter(shown); if (rows.length < 5) continue; const n = new Map();
         for (const r of rows) for (const t of new Set([...r.querySelectorAll("[class*=badge],[class*=pill],[class*=chip],[class*=tag],[class*=status]")].filter(shown).map(txt))) if (t) n.set(t, (n.get(t) || 0) + 1);
         for (const [t, c] of n) if (c / rows.length >= 0.8) add(list, "badge-says-the-default", { text: t.slice(0, 24), rows: c, of: rows.length }); }
+      // Tables: one bordered box, or one red action, repeated on 80% of the rows (5 or more); a short value on two lines.
+      const red = (c) => { const [r, g, b, a = 1] = (c.match(/[\d.]+/g) || []).map(Number); return a > 0.3 && r > 120 && r > g * 1.8 && r > b * 1.8; };
+      const boxed = (e) => { const s = cs(e); return ["Top", "Right", "Bottom", "Left"].every((d) => parseFloat(s[`border${d}Width`]) > 0 && s[`border${d}Style`] !== "none" && !/^transparent$|, 0\)$/.test(s[`border${d}Color`])); };
+      for (const body of all("table tbody,[role=rowgroup]")) { const rows = [...body.children].filter(shown); if (rows.length < 5) continue;
+        const most = (f) => { const n = rows.filter(f).length; return n / rows.length >= 0.8 ? n : 0; };
+        const b = most((r) => [...r.querySelectorAll("input:not([type=checkbox],[type=radio],[type=hidden]),select,[role=combobox]")].some((e) => shown(e) && boxed(e)));
+        if (b) add(body, "bordered-input-every-row", { rows: b, of: rows.length });
+        const d = most((r) => [...r.querySelectorAll("button,a,[role=button]")].some((e) => shown(e) && /^(remove|delete|revoke|void|cancel)\b/i.test(e.getAttribute("aria-label") || txt(e)) && (red(cs(e).color) || red(cs(e).backgroundColor))));
+        if (d) add(body, "red-action-every-row", { rows: d, of: rows.length });
+        for (const c of body.querySelectorAll("td,[role=cell]")) { const t = own(c); if (c.children.length || !t || t.length > 28 || !shown(c)) continue;
+          const g = document.createRange(); g.selectNodeContents(c); if (new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1) { add(c, "cell-wraps", { text: t }); break; } } }
       for (const l of all("[role=tablist],nav")) { const it = [...l.querySelectorAll("[role=tab],a[href],button")].filter(shown), on = (e) => e.matches("[aria-selected=true],[aria-current]:not([aria-current=false]),[data-state=active]");
         const a = it.find(on), b = a && it.find((e) => !on(e) && e.parentElement.parentElement === a.parentElement.parentElement); if (b && cs(a).fontWeight !== cs(b).fontWeight) add(a, "selection-changes-weight", { chosen: cs(a).fontWeight, others: cs(b).fontWeight }); }
       return out; },

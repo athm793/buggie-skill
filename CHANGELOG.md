@@ -1,5 +1,8 @@
 # Buggie changelog
 
+- **4.6.0** — Five table and form rules from [gwevans/skills `deslop-ui`](https://github.com/gwevans/skills) as 2.7j Q9 to Q13: no bordered box in every row, routine destructive actions neutral until confirmed, shared column edges, one column for the leftover width, short values that don't wrap. Probe `quiet()` measures three of them, with a test.
+  - **Reconciled, not copied**: the border also shows on keyboard focus and something shows on touch; grids for editing everything at once keep their boxes; truncation needs a way to read the full text.
+
 - **4.5.0** — **The other ways in** (Phase 1.11, `attack-surface.md`, part of `--abuse`): 45 checks on account takeover, checkout cheating, tricks played on visitors, slow copying of all data, phone apps, the server, domain and email, the release pipeline, and poisoned AI coding tools. `security-engineer` and `platform-engineer` share them.
   - **`server-facts.sh` and `server-check.mjs`** look at a Linux server without changing it: open database ports (Docker's go around `ufw`), SSH passwords, containers that hold the whole server, readable settings files, updates. The collector has been run against stand-in commands only, not yet on a real server.
   - **`domain-check.mjs`** finds subdomains that point at something deleted, and missing SPF or DMARC, from public DNS.
