@@ -1,5 +1,9 @@
 # Buggie changelog
 
+- **4.5.2** — Learned on a real run: checks for "do this to everything that matches" (A2b), ten traps that fixes fall into (4b.3b), and a warning that one clean-looking re-check is not enough.
+
+- **4.5.1** — Five new rules from gwevans/skills `deslop-ui`, as 2.7j Q9–Q13: no boxed input on every table row, routine destructive actions neutral until confirmed, stacked blocks sharing column edges, columns sized to content, and no wrapping of names, dates, amounts or statuses. The first two are measured by `quiet()`. Nothing turned down; a border on focus was added to Q9 so keyboard users can find the field.
+
 - **4.5.0** — **The other ways in** (Phase 1.11, `attack-surface.md`, part of `--abuse`): 45 checks on account takeover, checkout cheating, tricks played on visitors, slow copying of all data, phone apps, the server, domain and email, the release pipeline, and poisoned AI coding tools. `security-engineer` and `platform-engineer` share them.
   - **`server-facts.sh` and `server-check.mjs`** look at a Linux server without changing it: open database ports (Docker's go around `ufw`), SSH passwords, containers that hold the whole server, readable settings files, updates. The collector has been run against stand-in commands only, not yet on a real server.
   - **`domain-check.mjs`** finds subdomains that point at something deleted, and missing SPF or DMARC, from public DNS.

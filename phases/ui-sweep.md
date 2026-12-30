@@ -216,6 +216,11 @@ Run `__AUDIT.quiet()` on every surface, then check these. Text people typed them
 | Q6 | One loading placeholder, shaped like what replaces it. No skeleton followed by another skeleton or a spinner, and **no "nothing here yet" flashing before the data arrives** | slow the network (Slow 4G), screenshot every 200 ms from click to content, and count the different states |
 | Q7 | Hierarchy comes from size and weight first. Colour is for meaning (3.6 S3): cover the colours and the order of importance is still clear | greyscale screenshot (`filter: grayscale(1)`) |
 | Q8 | A change to one page was made on all its sibling pages: same header, filters, row height and empty state | put the siblings' screenshots side by side |
+| Q9 | An editable table doesn't draw a boxed input on every row. Show the value as text with a caret; the border appears on hover **and** focus, so it stays findable by keyboard | `quiet()` `boxed-input-every-row`. Exempt: spreadsheets and forms where every cell is being filled in |
+| Q10 | Routine Remove/Delete in rows is neutral until the confirmation, where it turns red | `quiet()` `red-action-every-row`: a column of red reads as a column of errors |
+| Q11 | Stacked blocks share column edges: a form above the table it adds to lines up with that table's columns | compare left edges of the form's fields and the `th`s; off by a few px is the symptom |
+| Q12 | Columns are sized to content and one column takes the leftover, so a row's action sits near the value it changes | measure the gap between the last value and the action; most of the row being empty is a finding |
+| Q13 | Names, dates, amounts and statuses never wrap inside a cell. Widen the column, or truncate with the full text available. Long descriptions may wrap | `cls()` `wraps-should-truncate`, with the largest record |
 
 Q5 and the empty flash in Q6 are defects. The rest are LOW and grouped, unless you can show the harm.
 

@@ -79,12 +79,27 @@ node ~/.claude/buggie/scripts/tx-scan.mjs "<root>"                              
 
 Apply everything marked MISSING before the review starts.
 
+## 4b.3b — Traps that fixes fall into
+
+- **A new marker in stored state** (a baseline, a version, a "seen" flag): run the new code once on state the old code wrote. Without a rule for it, the first run after an update swallows or invents a round of changes.
+- **"Not answered" stored over "answered no"** loses the knowledge that makes the next answer news. Only something never read may become unknown.
+- **One row becomes one per owner**: every unscoped list, count, badge and dismissal now sees double. Look for all of them.
+- **A key built to match two sources** can also merge two real events. Try two of them on the same day.
+- **A list of things deleted** needs the date and a way out, or something genuinely new at the same address is refused for good.
+- **Fixed one twin**: when a run, delete or retry path is fixed for one kind of job, open its sibling in the same turn.
+- **A hand-written copy of a library's rule** (a stemmer, a parser) is compared with the real one over thousands of inputs, not a handful.
+- **Script stop buttons**: any HTTP answer is not "our app", and a slow one is not "not running". Ask the app who it is before ending a process.
+- **Tests that die at launch** ("Fatal process out of memory", "spawn UNKNOWN", empty logs) mean the computer is full, not that the code broke. Run fewer side by side and repeat all of them.
+- **Before publishing, run the exact command the project's CI runs**, not only a faster one of your own. Giving each test file its own database hid two failures that only the shared one shows.
+- **On Windows**, stopping an `npx` task leaves its child holding the port. Find it by the port and check its command line before stopping it.
+
 ## 4b.4 — Every fix is re-checked by someone who didn't write it (required)
 
 Not optional, not only for sensitive units, not replaced by a green test run. One large round, every check green, held about 40 new mistakes, one worse than what it fixed: a save that asked for a second database connection inside a transaction, so six saves at once froze the app. On another, 112 fixes hid 5 new CRITICAL or HIGH bugs.
 
 1. `fix-gate.mjs split "<root>" --run "<run>" --base <commit before the round>` writes one diff per unit and prints its id. Files under `nobody` are in no fixer's list. What you changed yourself (a unit you kept, schema, a handover you applied, `.buggierc.json`) goes in `<run>/fixes/main.json`: `{"unit": "main", "fixer": "main thread", "files_touched": ["db/schema.sql"]}`, and is reviewed like any other unit. For anything else, find out who changed it.
 2. One **fresh** reviewer per part (`code-reviewer`; `backend-architect` or `security-engineer` for sensitive parts). They get the diff, the findings it was meant to fix, and the private copy, and three questions: is each finding really gone, what did the change break around it, and what happens with several requests at once, no rows, old rows, and a second customer? Alongside them, **resume the finders** (`SendMessage`): they still hold their reproduction scripts.
+   **One clean-looking round is not enough.** On one project the re-checks of the fixes found 12, 8, 7, then 18 more defects, some worse than what was being fixed. Plan for several rounds, and give each one the diff since the last.
 3. The reviewer puts the diff id in its COVERAGE as `"diff"`. Save the answer with `collect.mjs "<run>" --to review billing.r1=<agentId>`: unit, round, who.
 4. Send what they find, LOWs included, back to **the same fixer** (`SendMessage`), and have it return its whole answer again: every file and handover from all its rounds, since the new answer replaces the old. Collect, split, review the parts that changed (`billing.r2`). **Repeat until a round brings nothing above LOW.** Any edit after a review, even for a LOW or during 4c, reopens that part. LOWs you leave don't hold the gate: tell the person about them.
 5. `fix-gate.mjs check "<root>" --run "<run>" --base <commit>` must exit 0. It refuses a missing handover, an unreviewed part, a reviewer who is the fixer, a change in nobody's list, and a diff that changed after its review.

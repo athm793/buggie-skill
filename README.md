@@ -6,7 +6,7 @@ takes the first one to the end: it opens every screen, sends the four to six spe
 needs from a roster of 21, and hands each finding to a skeptic who tries to prove it wrong. You see
 that one feature, with pictures, decide what to change, and only then does it move to the next.
 
-**Version 4.5.0.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
+**Version 4.5.2.** Nothing in your code changes until you agree the changes or pass `--fix`. Apache 2.0.
 
 ---
 

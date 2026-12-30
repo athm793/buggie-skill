@@ -44,6 +44,12 @@ For **every** route in the map, answer each question, citing the code.
 
 **A2. Size limits.** Is there a cap on body size, upload size, array length in a bulk endpoint, and page size (`?limit=100000`)? Find the framework default and say what it is. An unbounded bulk endpoint is a denial-of-service and a timeout waiting to happen.
 
+**A2b. "Do this to everything that matches."** Four faults, each found in one real app:
+- A filter that reads the tables being emptied (has matches, has a tag, full-text hit) finds nothing after the first delete, so the main rows stay and are reported as deleted. The ids must be fixed once, in a temp table, inside the transaction. Test every kind of filter and count the main table afterwards.
+- The question counts one filter and the request sends another, because the page is read again after the dialog. Clear the search box and click before the list reloads: "Delete 3" emptied a database. The number, the filter and the newest row have to be taken together and sent back.
+- Refusing whenever the count changed makes the action impossible while rows are arriving. Bound it by the newest row at the time of the question instead.
+- Sort settings counted as a filter, or the "everything" confirmation dropped, turn a plain "delete all" into a developer's error message.
+
 **A3. Status codes and error shape.** Does every failure return a non-2xx status? Grep for `200` / `res.json({ error` / `return { ok: false` patterns: a 200 carrying an error breaks every client's retry and alerting logic. Is there **one** error shape (`{ error: { code, message } }` or RFC 9457 `application/problem+json`) used everywhere, or does each route invent its own? List the distinct shapes you found with counts. Are 4xx (caller's fault, don't retry) and 5xx (our fault, may retry) used correctly? Is 409 used for conflicts, 422 for validation, 429 with `Retry-After` for rate limits?
 
 **A4. No internals in errors.** Stack traces, SQL text, file paths, provider error bodies, or upstream API keys echoed in responses. Trigger an error on scratch (malformed JSON, wrong type) and read the actual response.

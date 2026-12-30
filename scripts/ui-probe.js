@@ -198,6 +198,14 @@ window.__AUDIT = (() => {
       for (const list of all("table tbody,ul,ol,[role=rowgroup],[role=list]")) { const rows = [...list.children].filter(shown); if (rows.length < 5) continue; const n = new Map();
         for (const r of rows) for (const t of new Set([...r.querySelectorAll("[class*=badge],[class*=pill],[class*=chip],[class*=tag],[class*=status]")].filter(shown).map(txt))) if (t) n.set(t, (n.get(t) || 0) + 1);
         for (const [t, c] of n) if (c / rows.length >= 0.8) add(list, "badge-says-the-default", { text: t.slice(0, 24), rows: c, of: rows.length }); }
+      // 2.7j Q9/Q10: a boxed input, or a red destructive action, on 80% of a table's rows (5 or more).
+      const red = (c) => { const m = /rgba?\((\d+), (\d+), (\d+)/.exec(c); return !!m && +m[1] > 140 && +m[1] > 1.8 * +m[2] && +m[1] > 1.8 * +m[3]; };
+      for (const b of all("table tbody,[role=rowgroup]")) { const rows = [...b.children].filter(shown); if (rows.length < 5) continue;
+        const share = (q, ok) => rows.filter((r) => [...r.querySelectorAll(q)].some((e) => shown(e) && ok(e))).length;
+        const boxed = share("input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select", (e) => { const s = cs(e); return parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== "none" && !/transparent|, 0\)$/.test(s.borderTopColor); });
+        if (boxed / rows.length >= 0.8) add(b, "boxed-input-every-row", { rows: boxed, of: rows.length });
+        const reds = share("button,a", (e) => /^(remove|delete|archive|revoke)\b/i.test(txt(e)) && (red(cs(e).color) || red(cs(e).backgroundColor)));
+        if (reds / rows.length >= 0.8) add(b, "red-action-every-row", { rows: reds, of: rows.length }); }
       for (const l of all("[role=tablist],nav")) { const it = [...l.querySelectorAll("[role=tab],a[href],button")].filter(shown), on = (e) => e.matches("[aria-selected=true],[aria-current]:not([aria-current=false]),[data-state=active]");
         const a = it.find(on), b = a && it.find((e) => !on(e) && e.parentElement.parentElement === a.parentElement.parentElement); if (b && cs(a).fontWeight !== cs(b).fontWeight) add(a, "selection-changes-weight", { chosen: cs(a).fontWeight, others: cs(b).fontWeight }); }
       return out; },
