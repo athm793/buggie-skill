@@ -65,7 +65,7 @@ git clone https://github.com/athm793/buggie-skill && cd buggie-skill
 mkdir -p ~/.claude/commands ~/.claude/agents ~/.claude/buggie
 cp buggie.md ~/.claude/commands/
 cp agents/*.md ~/.claude/agents/
-cp -r scripts workflows phases templates evals CHANGELOG.md ~/.claude/buggie/
+cp -r scripts workflows phases templates evals sources.json CHANGELOG.md ~/.claude/buggie/
 ```
 
 **Windows (PowerShell)**
@@ -75,7 +75,7 @@ $c = "$env:USERPROFILE\.claude"
 New-Item -ItemType Directory -Force "$c\commands", "$c\agents", "$c\buggie" | Out-Null
 Copy-Item buggie.md "$c\commands\"
 Copy-Item agents\*.md "$c\agents\"
-Copy-Item -Recurse scripts, workflows, phases, templates, evals, CHANGELOG.md "$c\buggie\"
+Copy-Item -Recurse scripts, workflows, phases, templates, evals, sources.json, CHANGELOG.md "$c\buggie\"
 ```
 
 Open a new Claude Code session. `/buggie` works in any project, and the 21 specialists appear in your agent list, where they are useful on their own too.
@@ -230,6 +230,7 @@ Each change to buggie is also run against a plain request with no skill ("audit 
 | `templates/` | The briefs for reviewers and fixers, and a private copy of an app with limits so it can't slow down live sites on the same server |
 | `workflows/ultra.mjs` | The `--ultra` run |
 | `evals/` | Test apps and the scorer |
+| `sources.json` | The outside rule lists buggie checks for updates at the start of every run |
 | `CHANGELOG.md` | Version history |
 
 The agent files refer to `~/.claude/commands/buggie.md` and `~/.claude/buggie/`. If you install somewhere else, update those paths.
